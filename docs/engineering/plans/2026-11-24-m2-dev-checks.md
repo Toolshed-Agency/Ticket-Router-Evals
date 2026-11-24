@@ -274,7 +274,7 @@ modify `.gitignore`, `tests/test_dev_config.py`.
 
 **Interfaces (produces):** the committed deny list; the stop-check commands; the hook stages.
 
-- [ ] **Step 1: Write the tests** (append to `tests/test_dev_config.py`):
+- [x] **Step 1: Write the tests** (append to `tests/test_dev_config.py`):
   - `test_protected_paths_are_denied`: the four M2-D7 rules are a subset of
     `permissions.deny`
   - `test_ignored_without_a_global_ignore_file` (parametrized: `.claude/settings.local.json`,
@@ -290,7 +290,7 @@ modify `.gitignore`, `tests/test_dev_config.py`.
   - `test_pre_commit_config_is_valid`: `uv run pre-commit validate-config` exits 0
 
   Run them. Expect FAIL (files missing). Commit: `test(ci): pin the deny rules and hook stages`.
-- [ ] **Step 2: Implement.**
+- [x] **Step 2: Implement.**
   - `.claude/settings.json`: `{"permissions": {"deny": [the four rules]}}`
   - `.claude/dev-playbook.json`:
     `static` = `uv run ruff format --check . && uv run ruff check . && uv run mypy`;
@@ -305,7 +305,7 @@ modify `.gitignore`, `tests/test_dev_config.py`.
     `pytest` (`uv run pytest -q`), both `pass_filenames: false`, `always_run: true`, stage
     `pre-push`. Every hook `language: unsupported`.
   - `.gitignore`: `.claude/settings.local.json` and `mutants/`.
-- [ ] **Step 3: Run** the four checks, then `uv run pre-commit install` and
+- [x] **Step 3: Run** the four checks, then `uv run pre-commit install` and
   `uv run pre-commit run --all-files`. Expect all pass, with no files changed. Commit:
   `ci: add deny rules, the stop-check config and git hooks`.
 
@@ -528,3 +528,4 @@ admin items are deferred.
 |---|---|---|---|
 | 2026-11-24 | 1 | `uv run pytest tests/test_check_test_first.py` at 3f3114a: collection error (no module `scripts`), red. Four checks at 19d628b: format and lint clean, mypy clean, 251 passed. `uv run python scripts/check_test_first.py --base main`: 3 commits, 0 problems, exit 0 | Shaped: Ruff per-file ignore `scripts/** = [S603, S607]`; trailer keys read case-insensitively; a valid characterisation trailer skips the run; a malformed `Test-First` trailer is one R1 problem and skips the run; R1's "pass at the head" is left to the `checks` job. Added `test_worktree_is_removed_when_the_command_cannot_start` (the finally path). The fixture did not create its directory; fixed in 19d628b with `Test-Change`. Mutating exit code 2 out of red made `test_red_test_commit_passes` fail. Script coverage 100% (branch) |
 | 2026-11-24 | 2 | After `uv add --dev ...` at ffc9629: `uv run pytest` 251 passed, `Using --randomly-seed=2113762148`. `uv run pytest tests/test_dev_config.py` at fc3769d: 3 failed (KeyError on the missing tables), 1 passed. At the code commit: four checks clean, 255 passed; `uv run coverage run -m pytest && uv run coverage report`: total 98.20%, exit 0 | 251, not the plan's 222: Task 1 added 29 tests. `test_dev_tools_are_pinned_exactly` already passed at its test commit (the build commit pinned the tools); the module as a whole was red. mutmut 3.8.1's key names (`source_paths`, `only_mutate`, `pytest_add_cli_args_test_selection`) checked in its `configuration.py` |
+| 2026-11-24 | 3 | `uv run pytest tests/test_dev_config.py` at 4ccfec7: 7 failed (files missing, paths not ignored), 4 passed. At c165184: four checks clean, 262 passed; `uv run pre-commit install` installed pre-commit and pre-push; `uv run pre-commit run --all-files`: ruff format and ruff check passed, no files changed | Shaped: `test_pre_commit_config_is_valid` runs `sys.executable -m pre_commit validate-config` instead of `uv run pre-commit`, so it uses the interpreter running the tests. From this commit the maintainer's stop check reads `.claude/dev-playbook.json` |
