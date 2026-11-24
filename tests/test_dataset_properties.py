@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from evals.dataset import DatasetError, TicketRecord, load_tickets
@@ -17,7 +17,9 @@ from tests.test_dataset import record
 BOM = b"\xef\xbb\xbf"
 
 # Any text, including quotes, non-ASCII, U+2028 and "\r"; a body needs one non-space character.
-any_text = st.text(alphabet=st.characters(), max_size=40)
+# Lone surrogates (category Cs) are not text a UTF-8 file can hold, so they are left out here;
+# the escaped form is pinned as an example of test_only_dataset_errors_escape.
+any_text = st.text(alphabet=st.characters(exclude_categories=["Cs"]), max_size=40)
 bodies = st.tuples(any_text, any_text).map(lambda parts: f"{parts[0]}x{parts[1]}")
 
 
@@ -79,6 +81,8 @@ def test_a_bad_line_is_named(rows: list[dict[str, Any]], bad: str, data: st.Data
 
 @settings(deadline=None)
 @given(content=st.binary())
+# A JSON escape for a lone surrogate parses to a str that is not valid Unicode text.
+@example(content=json.dumps(record(input=record()["input"] | {"body": "x\ud800"})).encode())
 def test_only_dataset_errors_escape(content: bytes) -> None:
     with ticket_file(content) as path, suppress(DatasetError):
         load_tickets(path)
