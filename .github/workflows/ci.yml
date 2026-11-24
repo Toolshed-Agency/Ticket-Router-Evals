@@ -1,4 +1,7 @@
-# Lint, type check, tests and a secret scan on every push and pull request (spec section 11).
+# Every push and pull request (spec section 11): lint, type check, the tests in random order with
+# branch coverage and its floor, and on pull requests changed-line coverage and the test-first
+# check (plan M2-D2, M2-D4); dependency and workflow audits (M2-D10); and a secret scan of the
+# full history (M2-D9). Job ids are fixed: the ruleset on main will require them (M2-D12).
 # Runs on fork pull requests too, so it uses no secrets and can only read the repo.
 # Actions are pinned to full commit SHAs (plan P1-D5); the comment names the release.
 name: ci
@@ -26,6 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          fetch-depth: 0  # diff-cover compares against the base branch
           persist-credentials: false
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
         with:
@@ -36,7 +40,61 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run ruff check .
       - run: uv run mypy
-      - run: uv run pytest
+      - name: Tests with branch coverage
+        run: uv run coverage run -m pytest
+      - name: Coverage at or above the floor (fail_under in pyproject.toml)
+        run: uv run coverage report
+      - run: uv run coverage xml
+      - name: Notice when the floor can be raised
+        run: uv run python scripts/coverage_notice.py "$(uv run coverage report --format=total)"
+      - name: Every changed line covered
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: uv run diff-cover coverage.xml --compare-branch="origin/${BASE_REF}" --fail-under=100
+
+  test-first:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0  # every commit of the pull request
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
+        with:
+          version: "0.13.9"
+          python-version: "3.14"
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Test commits fail first; other test changes are explained (R1, R2)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: uv run python scripts/check_test_first.py --base "$BASE_SHA" --head "$HEAD_SHA"
+
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
+        with:
+          version: "0.13.9"
+          python-version: "3.14"
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Known vulnerabilities in every locked dependency group
+        run: |
+          uv export --frozen --all-groups --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
+          uv run pip-audit -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip --strict
+      - name: Workflow audit, online, with the job's read-only token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run zizmor --format=github .github/workflows
 
   secret-scan:
     runs-on: ubuntu-24.04
@@ -46,16 +104,16 @@ jobs:
         with:
           fetch-depth: 0  # the whole history, not only the latest commit
           persist-credentials: false
-      - name: Install gitleaks 8.30.1
-        # The CLI is MIT licensed; the gitleaks GitHub Action needs a licence key for organisation
-        # repos (plan P1-D8). The expected checksum is fixed here, not read from the release.
+      - name: Install trufflehog 3.99.9
+        # The expected checksum is fixed here, not read from the release.
         env:
-          VERSION: "8.30.1"
-          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          VERSION: "3.99.9"
+          SHA256: 12050095c8063bf4d34f9f6cbce6ba9fa8d0deea9d503d0570364feba093658e
         run: |
-          tarball="gitleaks_${VERSION}_linux_x64.tar.gz"
-          curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/${tarball}"
+          tarball="trufflehog_${VERSION}_linux_amd64.tar.gz"
+          curl -sSfLO "https://github.com/trufflesecurity/trufflehog/releases/download/v${VERSION}/${tarball}"
           echo "${SHA256}  ${tarball}" | sha256sum --check
-          tar -xzf "${tarball}" gitleaks
+          tar -xzf "${tarball}" trufflehog
       - name: Scan the full history for secrets
-        run: ./gitleaks git --redact --exit-code 1 -v .
+        # Verified and unknown results both fail, so the scan fails closed.
+        run: ./trufflehog git file://. --results=verified,unknown --fail --no-update

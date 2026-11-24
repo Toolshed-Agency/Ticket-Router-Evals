@@ -17,12 +17,16 @@ def test_no_notice_just_under_one_point_above() -> None:
 
 
 def test_notice_at_exactly_one_point_above() -> None:
-    # 98.71 - 97.71 is 0.99999... in floats; whole hundredths make it exactly 100.
     text = notice(98.71, 97.71)
     assert text is not None
     assert "98.71" in text
     assert "97.71" in text
     assert "fail_under" in text
+
+
+def test_notice_compares_whole_hundredths() -> None:
+    # In floats, 1.13 - 0.13 is 0.9999999999999999; in hundredths it is exactly 100.
+    assert notice(1.13, 0.13) is not None
 
 
 def test_read_floor(tmp_path: Path) -> None:
