@@ -1,7 +1,8 @@
 # Ticket Router Evals: design spec
 
-Date: 2026-11-17 · Updated: 2026-11-20 (phase 1 probe results; phase 2 contracts; label meanings
-defined only in the labelling guide; one labeller, D12) · Supersedes: nothing (first spec)
+Date: 2026-11-17 · Updated: 2026-11-24 (phase 1 probe results; phase 2 contracts; label meanings
+defined only in the labelling guide; one labeller, D12; the dev checks in CI, section 11) ·
+Supersedes: nothing (first spec)
 
 This is the whole-project design. It records what we are building, why, every decision made so
 far with the alternatives considered, and what is left to the builder. Each phase gets its own
@@ -564,8 +565,13 @@ client projects, so the comparison shows what each technique buys.
 
 ## 11. CI and the regression check
 
-**Every pull request and push (`ci.yml`, no secrets):** lint, type check, unit tests, the
-boundary test, `validate-data` (including the test lock), site build and the numbers-match test.
+**Every pull request and push (`ci.yml`, no secrets):** lint, type check, unit tests in random
+order with branch coverage and its floor, changed-line coverage and the test-first check on pull
+requests, dependency and workflow audits, the full-history secret scan, the boundary test, then
+`validate-data` (including the test lock), the site build and the numbers-match test as they
+arrive. The rules these checks enforce are in CLAUDE.md, under Testing.
+
+**Weekly (`mutation.yml`):** a mutation testing report.
 
 **Eval on pull requests (`eval.yml`).**
 - **Triggers:** changes under `router/` (prompts included), `context/`, `evals/`, `harness/` or
