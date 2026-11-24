@@ -45,12 +45,14 @@ select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "PT", "S"]
 [tool.ruff.lint.per-file-ignores]
 # Tests assert (S101) and run git and python as subprocesses with fixed arguments (S603, S607).
 "tests/**" = ["S101", "S603", "S607"]
+# The CI scripts run git and the test command as subprocesses, without a shell (S603, S607).
+"scripts/**" = ["S603", "S607"]
 
 [tool.mypy]
 strict = true
 python_version = "3.14"
 plugins = ["pydantic.mypy"]
-files = ["harness", "router", "evals", "tests"]
+files = ["harness", "router", "evals", "scripts", "tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

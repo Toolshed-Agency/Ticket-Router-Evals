@@ -31,6 +31,7 @@ class Repo:
 
     def __init__(self, root: Path) -> None:
         self.root = root
+        root.mkdir()
         self.git("init", "-q", "-b", "main")
         self.commit("chore: start", {"README.md": "fixture\n"})
 
@@ -146,9 +147,7 @@ def test_characterisation_trailer_allows_green(
 def test_characterisation_needs_a_reason(repo: Repo, capsys: pytest.CaptureFixture[str]) -> None:
     repo.commit("feat: add double", {"a.py": CODE})
     base = repo.head()
-    repo.commit(
-        "test: pin double\n\nTest-First: characterisation\n", {"tests/test_a.py": RED_TEST}
-    )
+    repo.commit("test: pin double\n\nTest-First: characterisation\n", {"tests/test_a.py": RED_TEST})
     code, errors = check(repo, base, capsys)
     assert code == 1
     assert len(errors) == 1
