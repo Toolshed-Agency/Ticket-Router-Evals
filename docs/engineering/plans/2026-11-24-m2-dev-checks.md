@@ -344,7 +344,7 @@ above `floor`, compared in whole hundredths); `def read_floor(pyproject: Path) -
 `def main(argv: Sequence[str] | None = None) -> int` (takes the total as its argument, prints
 `::notice::<text>` when there is one, returns 0).
 
-- [ ] **Step 1: Write the tests.**
+- [x] **Step 1: Write the tests.**
   - `tests/test_ci_workflow.py`: the four existing tests are parametrized over every file in
     `.github/workflows/`. New tests read `ci.yml` with `yaml.safe_load`:
     - `test_job_ids_are_fixed`: the jobs are exactly `checks`, `test-first`, `audit`,
@@ -365,7 +365,7 @@ above `floor`, compared in whole hundredths); `def read_floor(pyproject: Path) -
 
   Run `uv run pytest tests/test_ci_workflow.py tests/test_coverage_notice.py`. Expect FAIL.
   Commit: `test(ci): pin the coverage, test-first, audit and secret-scan jobs`.
-- [ ] **Step 2: Implement** `scripts/coverage_notice.py`, then `ci.yml`:
+- [x] **Step 2: Implement** `scripts/coverage_notice.py`, then `ci.yml`:
   - `checks`: checkout with `fetch-depth: 0`; after `uv sync --locked`, Ruff and mypy as
     today; then `uv run coverage run -m pytest`, `uv run coverage report`, `uv run coverage
     xml`, the notice (`uv run python scripts/coverage_notice.py "$(uv run coverage report
@@ -382,7 +382,7 @@ above `floor`, compared in whole hundredths); `def read_floor(pyproject: Path) -
   - `secret-scan`: the gitleaks steps replaced by the trufflehog download, the checksum check,
     and `./trufflehog git file://. --results=verified,unknown --fail --no-update`
   - The header comment says what runs now.
-- [ ] **Step 3: Run** the four checks and `uv run zizmor .github/workflows`. Expect all pass and
+- [x] **Step 3: Run** the four checks and `uv run zizmor .github/workflows`. Expect all pass and
   no zizmor findings. Commit: `ci: add coverage gates, the test-first check and audits`.
 
 ### Task 6: Weekly mutation report
@@ -530,3 +530,4 @@ admin items are deferred.
 | 2026-11-24 | 2 | After `uv add --dev ...` at ffc9629: `uv run pytest` 251 passed, `Using --randomly-seed=2113762148`. `uv run pytest tests/test_dev_config.py` at fc3769d: 3 failed (KeyError on the missing tables), 1 passed. At the code commit: four checks clean, 255 passed; `uv run coverage run -m pytest && uv run coverage report`: total 98.20%, exit 0 | 251, not the plan's 222: Task 1 added 29 tests. `test_dev_tools_are_pinned_exactly` already passed at its test commit (the build commit pinned the tools); the module as a whole was red. mutmut 3.8.1's key names (`source_paths`, `only_mutate`, `pytest_add_cli_args_test_selection`) checked in its `configuration.py` |
 | 2026-11-24 | 3 | `uv run pytest tests/test_dev_config.py` at 4ccfec7: 7 failed (files missing, paths not ignored), 4 passed. At c165184: four checks clean, 262 passed; `uv run pre-commit install` installed pre-commit and pre-push; `uv run pre-commit run --all-files`: ruff format and ruff check passed, no files changed | Shaped: `test_pre_commit_config_is_valid` runs `sys.executable -m pre_commit validate-config` instead of `uv run pre-commit`, so it uses the interpreter running the tests. From this commit the maintainer's stop check reads `.claude/dev-playbook.json` |
 | 2026-11-24 | 4 | `uv run pytest tests/test_dataset_properties.py` at 8f3f9e9: 3 passed (characterisation). The next full run failed `test_round_trip`: the strategy drew a lone surrogate (body `'x\ud800'`), which is not a valid record, and the loader rightly raised `DatasetError`. Fixed in 785035b: surrogates left out of the strategy, the escaped form pinned as an `@example` of `test_only_dataset_errors_escape`; then 3 passed on three runs, and `uv run pytest` 265 passed. No loader bug found. With the loader changed to split on `str.splitlines()`, `test_round_trip` failed; change reverted | Shaped: each example writes its file in its own `tempfile.TemporaryDirectory()`, because pytest's `tmp_path` is shared by every example; ids are `LDG-0000` upward, since drawn ids that differ only by surrounding space would collide after stripping; a body is two drawn texts joined by `x`, so it always holds a non-space character |
+| 2026-11-24 | 5 | `uv run pytest tests/test_ci_workflow.py tests/test_coverage_notice.py` at 8e626ac: collection error (no module `scripts.coverage_notice`); `test_ci_workflow.py` alone 5 failed, 4 passed. At 5dff395: four checks clean, 277 passed; `uv run zizmor .github/workflows` offline and online (`GH_TOKEN`): no findings (4 suppressed, all `anonymous-definition`, auditor persona only); pip-audit over the export: no known vulnerabilities; coverage 98.28%, report exit 0; diff-cover against `main`: 100% of 115 lines; the trufflehog 3.99.9 `linux_amd64` tarball matches the pinned sha256; `uv run python scripts/check_test_first.py --base main`: 18 commits, 0 problems | Shaped: a20cb03 (`build`) names the repo packages in Ruff's `known-first-party`, because Ruff sorted `scripts.coverage_notice` as third-party while the module did not exist, which would fail every such test commit at the commit hook. `main` in the notice test uses the repo floor plus 1, not a literal 98.71, so raising the floor does not break it. Finding: 98.71 - 97.71 is exactly 1.0 in floats (no floor from 80.00 to 98.99 is off), so that pair cannot tell a float comparison from a hundredths one; mutating to `total - floor < 1` passed every planned case. Added `test_notice_compares_whole_hundredths` (1.13 against 0.13), which failed on that mutant, in 5dff395 with `Test-Change` |
