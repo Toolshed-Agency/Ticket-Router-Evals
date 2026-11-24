@@ -159,9 +159,9 @@ while writing the plan and were approved with it the same day.
 
 ### Before Task 1: the branch and this plan
 
-- [ ] `git switch -c ci/dev-checks main`. Expect `git status --short` to still show only the two
+- [x] `git switch -c ci/dev-checks main`. Expect `git status --short` to still show only the two
   phase 3 paths and this plan.
-- [ ] `git add docs/engineering/plans/2026-11-24-m2-dev-checks.md && git commit -m "docs: add the
+- [x] `git add docs/engineering/plans/2026-11-24-m2-dev-checks.md && git commit -m "docs: add the
   plan for the dev checks"`. Expect `git show --stat HEAD` to list that one file.
 
 ### Task 1: The test-first check
@@ -188,7 +188,7 @@ while writing the plan and were approved with it the same day.
   `uv run --frozen pytest -q -p no:cacheprovider -p no:randomly`, split with `shlex`). It prints
   each problem as a GitHub `::error::` line and returns 1 if there are any, else 0
 
-- [ ] **Step 1: Write the tests.** A fixture helper builds a real git repo in `tmp_path` and makes
+- [x] **Step 1: Write the tests.** A fixture helper builds a real git repo in `tmp_path` and makes
   commits from `{path: text or None}` (None deletes) with a message. The real-runner tests use
   `[sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "no:randomly"]`; the
   fixture tests use only the standard library. Tests and their assertions:
@@ -225,14 +225,14 @@ while writing the plan and were approved with it the same day.
 
   Run `uv run pytest tests/test_check_test_first.py`. Expect: collection fails (no module
   `scripts.check_test_first`). Commit: `test(ci): pin the test-first check (R1, R2)`.
-- [ ] **Step 2: Implement** `scripts/__init__.py` (a docstring) and
+- [x] **Step 2: Implement** `scripts/__init__.py` (a docstring) and
   `scripts/check_test_first.py` to the interfaces above. Read commits with
   `git rev-list --no-merges --reverse`, changes with `git diff-tree --no-commit-id -r -M
   --name-status`, and trailers with `git log -1 --format=%B` piped to
   `git interpret-trailers --parse`. Add `"scripts"` to `[tool.mypy] files`.
-- [ ] **Step 3: Run** `uv run ruff format --check . && uv run ruff check . && uv run mypy && uv
+- [x] **Step 3: Run** `uv run ruff format --check . && uv run ruff check . && uv run mypy && uv
   run pytest`. Expect all pass. Commit: `feat(ci): check that test commits fail first`.
-- [ ] **Step 4: Run it on this branch:** `uv run python scripts/check_test_first.py --base main`.
+- [x] **Step 4: Run it on this branch:** `uv run python scripts/check_test_first.py --base main`.
   Expect exit 0; the Step 1 commit was red at its own commit.
 
 ### Task 2: Tools and their settings
@@ -526,3 +526,4 @@ admin items are deferred.
 
 | Date | Task | Evidence (command and result) | Notes |
 |---|---|---|---|
+| 2026-11-24 | 1 | `uv run pytest tests/test_check_test_first.py` at 3f3114a: collection error (no module `scripts`), red. Four checks at 19d628b: format and lint clean, mypy clean, 251 passed. `uv run python scripts/check_test_first.py --base main`: 3 commits, 0 problems, exit 0 | Shaped: Ruff per-file ignore `scripts/** = [S603, S607]`; trailer keys read case-insensitively; a valid characterisation trailer skips the run; a malformed `Test-First` trailer is one R1 problem and skips the run; R1's "pass at the head" is left to the `checks` job. Added `test_worktree_is_removed_when_the_command_cannot_start` (the finally path). The fixture did not create its directory; fixed in 19d628b with `Test-Change`. Mutating exit code 2 out of red made `test_red_test_commit_passes` fail. Script coverage 100% (branch) |
