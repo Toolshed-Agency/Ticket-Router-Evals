@@ -23,9 +23,17 @@ module-name = ["harness", "router", "evals"]
 [dependency-groups]
 dev = [
     "actionlint-py==1.7.12.25",
+    "coverage==7.17.3",
+    "diff-cover==11.0.3",
+    "hypothesis==6.170.15",
+    "mutmut==3.8.1",
     "mypy==2.4.1",
+    "pip-audit==2.10.1",
+    "pre-commit==4.7.0",
     "pytest==9.2.0",
+    "pytest-randomly==5.1.0",
     "ruff==0.17.5",
+    "zizmor==1.32.0",
 ]
 probes = [
     "google-genai>=3.5.0",
