@@ -243,12 +243,12 @@ while writing the plan and were approved with it the same day.
 `[tool.coverage.report]`, `[tool.mutmut]`, `[tool.pyright]`; a `[[tool.mypy.overrides]]` for
 `yaml` (`ignore_missing_imports = true`).
 
-- [ ] **Step 1: Add the tools first,** so the next test commit is red for the right reason:
+- [x] **Step 1: Add the tools first,** so the next test commit is red for the right reason:
   `uv add --dev pytest-randomly==5.1.0 hypothesis==6.170.15 coverage==7.17.3 diff-cover==11.0.3
   pip-audit==2.10.1 zizmor==1.32.0 pre-commit==4.7.0 mutmut==3.8.1`. Run `uv run pytest`. Expect
   222 passed, with a `Using --randomly-seed=` line. Commit `pyproject.toml uv.lock`:
   `build: add the dev check tools`.
-- [ ] **Step 2: Write the tests** in `tests/test_dev_config.py` (read `pyproject.toml` with
+- [x] **Step 2: Write the tests** in `tests/test_dev_config.py` (read `pyproject.toml` with
   `tomllib`):
   - `test_dev_tools_are_pinned_exactly`: every `dev` group entry matches `^[A-Za-z0-9_.-]+==\S+$`
   - `test_coverage_is_branch_with_a_floor`: `run.branch is True`; `run.source == ["harness",
@@ -259,11 +259,11 @@ while writing the plan and were approved with it the same day.
 
   Run `uv run pytest tests/test_dev_config.py`. Expect FAIL (missing tables). Commit:
   `test(ci): pin coverage, mutmut and pyright settings`.
-- [ ] **Step 3: Implement** the settings. `[tool.mutmut]`: `source_paths = ["harness", "router",
+- [x] **Step 3: Implement** the settings. `[tool.mutmut]`: `source_paths = ["harness", "router",
   "evals"]`, `only_mutate` as M2-D5, `pytest_add_cli_args_test_selection` = the test files for
   those modules (`tests/test_dataset.py`, `tests/test_dataset_properties.py`,
   `tests/test_validate.py`, `tests/test_results.py`). Add the `yaml` mypy override.
-- [ ] **Step 4: Run** the four checks, then `uv run coverage run -m pytest && uv run coverage
+- [x] **Step 4: Run** the four checks, then `uv run coverage run -m pytest && uv run coverage
   report`. Expect all pass, and a total of at least 97.71 (the scripts are covered by Task 1's
   tests). Commit: `build: set coverage, mutmut and pyright options`.
 
@@ -527,3 +527,4 @@ admin items are deferred.
 | Date | Task | Evidence (command and result) | Notes |
 |---|---|---|---|
 | 2026-11-24 | 1 | `uv run pytest tests/test_check_test_first.py` at 3f3114a: collection error (no module `scripts`), red. Four checks at 19d628b: format and lint clean, mypy clean, 251 passed. `uv run python scripts/check_test_first.py --base main`: 3 commits, 0 problems, exit 0 | Shaped: Ruff per-file ignore `scripts/** = [S603, S607]`; trailer keys read case-insensitively; a valid characterisation trailer skips the run; a malformed `Test-First` trailer is one R1 problem and skips the run; R1's "pass at the head" is left to the `checks` job. Added `test_worktree_is_removed_when_the_command_cannot_start` (the finally path). The fixture did not create its directory; fixed in 19d628b with `Test-Change`. Mutating exit code 2 out of red made `test_red_test_commit_passes` fail. Script coverage 100% (branch) |
+| 2026-11-24 | 2 | After `uv add --dev ...` at ffc9629: `uv run pytest` 251 passed, `Using --randomly-seed=2113762148`. `uv run pytest tests/test_dev_config.py` at fc3769d: 3 failed (KeyError on the missing tables), 1 passed. At the code commit: four checks clean, 255 passed; `uv run coverage run -m pytest && uv run coverage report`: total 98.20%, exit 0 | 251, not the plan's 222: Task 1 added 29 tests. `test_dev_tools_are_pinned_exactly` already passed at its test commit (the build commit pinned the tools); the module as a whole was red. mutmut 3.8.1's key names (`source_paths`, `only_mutate`, `pytest_add_cli_args_test_selection`) checked in its `configuration.py` |
