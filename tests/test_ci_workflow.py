@@ -13,6 +13,7 @@ from tests import REPO_ROOT
 
 WORKFLOWS = sorted((REPO_ROOT / ".github" / "workflows").glob("*.yml"))
 CI = REPO_ROOT / ".github" / "workflows" / "ci.yml"
+MUTATION = REPO_ROOT / ".github" / "workflows" / "mutation.yml"
 
 each_workflow = pytest.mark.parametrize("workflow", WORKFLOWS, ids=lambda path: path.name)
 
@@ -96,3 +97,21 @@ def test_secret_scan_is_trufflehog_by_checksum() -> None:
     assert "--results=verified,unknown" in script
     assert "--fail" in script
     assert "gitleaks" not in CI.read_text(encoding="utf-8")
+
+
+def test_mutation_workflow_triggers() -> None:
+    loaded = yaml.safe_load(MUTATION.read_text(encoding="utf-8"))
+    triggers = loaded[True]  # YAML 1.1 reads the key `on` as true
+    assert len(triggers["schedule"]) == 1
+    assert re.fullmatch(r"\S+ \S+ \* \* \d", triggers["schedule"][0]["cron"])
+    assert "workflow_dispatch" in triggers
+    assert triggers["pull_request"] == {"paths": [".github/workflows/mutation.yml"]}
+
+
+def test_mutation_runs_on_linux_and_reports() -> None:
+    (job,) = jobs(MUTATION).values()
+    assert job["runs-on"] == "ubuntu-24.04"
+    script = runs(job)
+    assert "uv run mutmut run" in script
+    assert "uv run mutmut export-cicd-stats" in script
+    assert "$GITHUB_STEP_SUMMARY" in script
