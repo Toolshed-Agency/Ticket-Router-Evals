@@ -1,0 +1,58 @@
+# Mutation testing report (plan M2-D5): weekly on Mondays, by hand, and on pull requests that
+# change this file. mutmut runs on Linux only, over the modules in [tool.mutmut] in
+# pyproject.toml. It reports and never fails because mutants survive, until a baseline exists
+# and a later pull request sets a floor. A crash or a failing clean run does fail it.
+# Uses no secrets and can only read the repo. Actions are pinned to full commit SHAs (plan
+# P1-D5); the comment names the release.
+name: mutation
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"  # Mondays, 04:17 UTC
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/mutation.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutmut:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
+        with:
+          version: "0.13.9"
+          python-version: "3.14"
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Mutation testing
+        # mutmut 3.8.1 exits 0 when the run completes, however many mutants survive, and 1 when
+        # the clean test run fails, its stats cannot be collected or the tests match no mutant.
+        run: |
+          status=0
+          uv run mutmut run || status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "::error::mutmut exited ${status}: a crash or a failing clean run, not surviving mutants"
+            exit "$status"
+          fi
+      - name: Report to the job summary
+        # export-cicd-stats exits 0 without a file when there is no data, so cat fails then.
+        run: |
+          uv run mutmut export-cicd-stats
+          {
+            echo "## Mutation testing"
+            echo
+            echo '```json'
+            cat mutants/mutmut-cicd-stats.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
