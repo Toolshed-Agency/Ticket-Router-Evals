@@ -411,7 +411,7 @@ above `floor`, compared in whole hundredths); `def read_floor(pyproject: Path) -
 
 No test commit: the documents' links are checked by `tests/test_documents.py`.
 
-- [ ] **Step 1: CLAUDE.md** (M2-D14; this exact text, approved with the plan):
+- [x] **Step 1: CLAUDE.md** (M2-D14; this exact text, approved with the plan):
   - **Status** line: M2 (the dev checks) merged; phase 3 is next.
   - **How we work**, first paragraph, replaced by: "Developed with the superpowers plugin (the
     process: brainstorm, spec, plan, build, review, verify), the maintainer's `app-build-playbook`
@@ -460,13 +460,13 @@ No test commit: the documents' links are checked by `tests/test_documents.py`.
     coverage report` (the tests with branch coverage; fails below the floor); `uv run python
     scripts/check_test_first.py --base main` (checks R1 and R2 on the branch's commits); `uv run
     mutmut run` (mutation testing; Linux or WSL only).
-- [ ] **Step 2: The spec, section 11:** the `ci.yml` sentence lists what runs now (lint, type
+- [x] **Step 2: The spec, section 11:** the `ci.yml` sentence lists what runs now (lint, type
   check, unit tests in random order with branch coverage and its floor, changed-line coverage
   and the test-first check on pull requests, dependency and workflow audits, the full-history
   secret scan, the boundary test, then validate-data, the site build and the numbers-match test
   as they arrive). Add "**Weekly (`mutation.yml`):** a mutation testing report." Update the
   spec's "as of" date.
-- [ ] **Step 3: OPEN-WORK:**
+- [x] **Step 3: OPEN-WORK:**
   - The admin checklist (M2-D11) replaces the merge-commit item, and the secret-scanning part
     of the first item.
   - The CodeQL "possible add-on" moves into that checklist.
@@ -474,7 +474,7 @@ No test commit: the documents' links are checked by `tests/test_documents.py`.
   - Phase 4 gets metrics and scoring in `[tool.mutmut]`, plus Hypothesis properties for the
     metrics.
   - A new item: set the mutation floor after the first weekly run on `main`.
-- [ ] **Step 4: Run** `uv run pytest tests/test_documents.py` and the four checks. Expect all
+- [x] **Step 4: Run** `uv run pytest tests/test_documents.py` and the four checks. Expect all
   pass. Commit: `docs: describe the dev checks and the session types`.
 
 ### Task 8: Verify, review, pull request
@@ -532,3 +532,4 @@ admin items are deferred.
 | 2026-11-24 | 4 | `uv run pytest tests/test_dataset_properties.py` at 8f3f9e9: 3 passed (characterisation). The next full run failed `test_round_trip`: the strategy drew a lone surrogate (body `'x\ud800'`), which is not a valid record, and the loader rightly raised `DatasetError`. Fixed in 785035b: surrogates left out of the strategy, the escaped form pinned as an `@example` of `test_only_dataset_errors_escape`; then 3 passed on three runs, and `uv run pytest` 265 passed. No loader bug found. With the loader changed to split on `str.splitlines()`, `test_round_trip` failed; change reverted | Shaped: each example writes its file in its own `tempfile.TemporaryDirectory()`, because pytest's `tmp_path` is shared by every example; ids are `LDG-0000` upward, since drawn ids that differ only by surrounding space would collide after stripping; a body is two drawn texts joined by `x`, so it always holds a non-space character |
 | 2026-11-24 | 5 | `uv run pytest tests/test_ci_workflow.py tests/test_coverage_notice.py` at 8e626ac: collection error (no module `scripts.coverage_notice`); `test_ci_workflow.py` alone 5 failed, 4 passed. At 5dff395: four checks clean, 277 passed; `uv run zizmor .github/workflows` offline and online (`GH_TOKEN`): no findings (4 suppressed, all `anonymous-definition`, auditor persona only); pip-audit over the export: no known vulnerabilities; coverage 98.28%, report exit 0; diff-cover against `main`: 100% of 115 lines; the trufflehog 3.99.9 `linux_amd64` tarball matches the pinned sha256; `uv run python scripts/check_test_first.py --base main`: 18 commits, 0 problems | Shaped: a20cb03 (`build`) names the repo packages in Ruff's `known-first-party`, because Ruff sorted `scripts.coverage_notice` as third-party while the module did not exist, which would fail every such test commit at the commit hook. `main` in the notice test uses the repo floor plus 1, not a literal 98.71, so raising the floor does not break it. Finding: 98.71 - 97.71 is exactly 1.0 in floats (no floor from 80.00 to 98.99 is off), so that pair cannot tell a float comparison from a hundredths one; mutating to `total - floor < 1` passed every planned case. Added `test_notice_compares_whole_hundredths` (1.13 against 0.13), which failed on that mutant, in 5dff395 with `Test-Change` |
 | 2026-11-24 | 6 | `uv run pytest tests/test_ci_workflow.py` at 7699788: 2 failed (`FileNotFoundError`, no `mutation.yml`), 9 passed. At 018048c: four checks clean, 283 passed; `test_ci_workflow.py` 15 passed (the four guards now run on both files); `uv run zizmor .github/workflows` offline and online: no findings (5 suppressed) | mutmut 3.8.1's exit code, read in its `__main__.py`: `run` returns 0 once the run completes, however many mutants survive, and calls `exit(1)` when the clean test run fails, stats cannot be collected or the tests match no mutant; `export-cicd-stats` returns 0 and writes no file when there is no data. The step keeps the code, prints an `::error::` naming it, and exits with it; the report step's `cat` fails when the stats file is missing. Cron `17 4 * * 1` (Mondays 04:17 UTC). Not run locally: WSL has no uv, and installing it is outside this plan; the real run is checked on the pull request (Task 8) |
+| 2026-11-24 | 7 | `uv run pytest tests/test_documents.py`: 14 passed. Four checks clean, 283 passed | CLAUDE.md takes the plan's text; its status line says M2 is merged, true once this pull request merges, and its date is 2026-11-24. The spec's section 11 sentence also points to CLAUDE.md, Testing, for the rules the checks enforce; its Updated date is 2026-11-24. OPEN-WORK: CodeQL moved into the admin checklist; the `SECURITY.md` half of that add-on stays an add-on, since it needs no admin. Not changed, for Ajlal: CLAUDE.md, Branches and commits, still says "a commit per task", while Testing now has a test commit and then code commits per task |
