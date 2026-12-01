@@ -11,6 +11,7 @@ import pytest
 from scripts.check_test_first import (
     Change,
     Commit,
+    RunResult,
     check_commit,
     commit_type,
     main,
@@ -23,6 +24,7 @@ PYTEST = shlex.join(
 )
 
 RED_TEST = "from a import double\n\n\ndef test_double():\n    assert double(2) == 4\n"
+GREEN_TEST = "def test_true():\n    assert True\n"
 CODE = "def double(x):\n    return 2 * x\n"
 
 
@@ -85,8 +87,10 @@ def repo(tmp_path: Path) -> Repo:
     return Repo(tmp_path / "repo")
 
 
-def check(repo: Repo, base: str, capsys: pytest.CaptureFixture[str]) -> tuple[int, list[str]]:
-    code = main(["--repo", str(repo.root), "--base", base, "--head", "HEAD", "--pytest", PYTEST])
+def check(
+    repo: Repo, base: str, capsys: pytest.CaptureFixture[str], command: str = PYTEST
+) -> tuple[int, list[str]]:
+    code = main(["--repo", str(repo.root), "--base", base, "--head", "HEAD", "--pytest", command])
     errors = [line for line in capsys.readouterr().out.splitlines() if line.startswith("::error::")]
     return code, errors
 
@@ -193,12 +197,148 @@ def test_renamed_test_module_is_run(repo: Repo) -> None:
     [commit] = read_commits(repo.root, base, "HEAD")
     calls: list[tuple[str, list[str]]] = []
 
-    def run(sha: str, paths: Sequence[str]) -> int:
+    def run(sha: str, paths: Sequence[str]) -> RunResult:
         calls.append((sha, list(paths)))
-        return 1
+        return RunResult(code=1, failed=1)
 
     assert check_commit(commit, run) == []
     assert calls == [(commit.sha, ["tests/test_b.py"])]
+
+
+def test_each_test_module_runs_alone(repo: Repo) -> None:
+    base = repo.head()
+    repo.commit("test: pin two", {"tests/test_a.py": RED_TEST, "tests/test_b.py": RED_TEST})
+    [commit] = read_commits(repo.root, base, "HEAD")
+    calls: list[list[str]] = []
+
+    def run(sha: str, paths: Sequence[str]) -> RunResult:
+        calls.append(list(paths))
+        return RunResult(code=1, failed=1)
+
+    assert check_commit(commit, run) == []
+    assert sorted(calls) == [["tests/test_a.py"], ["tests/test_b.py"]]
+
+
+def test_green_module_beside_a_red_one_is_reported(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Each module a test commit adds or changes fails on its own (Ajlal, 2026-12-01).
+    base = repo.head()
+    repo.commit("test: pin two", {"tests/test_a.py": RED_TEST, "tests/test_b.py": GREEN_TEST})
+    code, errors = check(repo, base, capsys)
+    assert code == 1
+    assert len(errors) == 1
+    assert "R1" in errors[0]
+    assert "tests/test_b.py" in errors[0]
+    assert "tests/test_a.py" not in errors[0]
+
+
+@pytest.mark.parametrize("exit_code", [1, 2])
+def test_command_failing_without_running_pytest_is_not_red(
+    repo: Repo, capsys: pytest.CaptureFixture[str], exit_code: int
+) -> None:
+    # uv exits 1 or 2 for its own errors (no lock, a failed download, pytest missing): the
+    # tests never ran, so that must not count as red.
+    base = repo.head()
+    repo.commit("test: pin double", {"tests/test_a.py": RED_TEST})
+    command = shlex.join([sys.executable, "-c", f"raise SystemExit({exit_code})"])
+    code, errors = check(repo, base, capsys, command)
+    assert code == 1
+    assert len(errors) == 1
+    assert "R1" in errors[0]
+    assert "did not run" in errors[0]
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        pytest.param(RunResult(code=1, failed=None), id="exit-1-no-report"),
+        pytest.param(RunResult(code=2, failed=None), id="exit-2-no-report"),
+        pytest.param(RunResult(code=1, failed=0), id="exit-1-nothing-failed"),
+    ],
+)
+def test_red_needs_a_report_with_a_failure(result: RunResult) -> None:
+    commit = Commit(
+        sha="0123456789abcdef",
+        subject="test: pin x",
+        trailers={},
+        changes=(Change(status="A", path="tests/test_x.py"),),
+    )
+    [problem] = check_commit(commit, lambda sha, paths: result)
+    assert "did not run" in problem
+
+
+@pytest.mark.parametrize(
+    "moves",
+    [
+        pytest.param({"tests/test_old.py": "attic/test_old.py"}, id="moved-out"),
+        pytest.param({"tests/test_old.py": "tests/old_helpers.py"}, id="renamed-to-a-helper"),
+    ],
+)
+def test_test_commit_removing_a_test_module_is_reported(
+    repo: Repo, capsys: pytest.CaptureFixture[str], moves: Mapping[str, str]
+) -> None:
+    repo.commit("feat: add\n\nTest-Change: first tests\n", {"tests/test_old.py": GREEN_TEST})
+    base = repo.head()
+    repo.commit("test: replace", {"tests/test_new.py": RED_TEST}, moves=moves)
+    code, errors = check(repo, base, capsys)
+    assert code == 1
+    assert len(errors) == 1
+    assert "R1" in errors[0]
+    assert "tests/test_old.py" in errors[0]
+
+
+def test_test_commit_deleting_a_test_module_is_reported(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Deleting tests is done in another type with Test-Change (M2-D2(b); Ajlal, 2026-12-01).
+    repo.commit("feat: add\n\nTest-Change: first tests\n", {"tests/test_old.py": GREEN_TEST})
+    base = repo.head()
+    repo.commit("test: replace", {"tests/test_new.py": RED_TEST, "tests/test_old.py": None})
+    code, errors = check(repo, base, capsys)
+    assert code == 1
+    assert len(errors) == 1
+    assert "R1" in errors[0]
+    assert "tests/test_old.py" in errors[0]
+
+
+def test_test_commit_moving_code_into_tests_is_reported(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo.commit("feat: add x", {"evals/x.py": RED_TEST})
+    base = repo.head()
+    repo.commit("test: pin x", moves={"evals/x.py": "tests/test_x.py"})
+    code, errors = check(repo, base, capsys)
+    assert code == 1
+    assert len(errors) == 1
+    assert "R1" in errors[0]
+    assert "evals/x.py" in errors[0]
+
+
+def test_moving_a_test_out_of_tests_needs_a_reason(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo.commit("feat: add\n\nTest-Change: first tests\n", {"tests/test_a.py": RED_TEST})
+    base = repo.head()
+    repo.commit("refactor: move a test out", moves={"tests/test_a.py": "attic/test_a.py"})
+    code, errors = check(repo, base, capsys)
+    assert code == 1
+    assert len(errors) == 1
+    assert "R2" in errors[0]
+
+
+def test_non_ascii_test_path_is_read_unquoted(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # git quotes such paths ("tests/test_\303\251.py") unless it is asked not to.
+    base = repo.head()
+    repo.commit("test: pin double", {"tests/test_é.py": RED_TEST})
+    repo.commit("feat: add double", {"a.py": CODE})
+    repo.commit("feat: change the test", {"tests/test_é.py": RED_TEST + "\n# changed\n"})
+    code, errors = check(repo, base, capsys)
+    assert code == 1
+    assert len(errors) == 1
+    assert "R2" in errors[0]
 
 
 def test_no_tests_collected_is_reported(repo: Repo, capsys: pytest.CaptureFixture[str]) -> None:
@@ -217,7 +357,7 @@ def test_runner_failure_is_reported() -> None:
         trailers={},
         changes=(Change(status="A", path="tests/test_x.py"),),
     )
-    [problem] = check_commit(commit, lambda sha, paths: 4)
+    [problem] = check_commit(commit, lambda sha, paths: RunResult(code=4, failed=None))
     assert "could not run" in problem
     assert "0123456" in problem
 
