@@ -35,6 +35,22 @@ def test_coverage_is_branch_with_a_floor() -> None:
     assert coverage["report"]["fail_under"] >= 97.71
 
 
+# coverage.py's default exclusion pattern, with whatever follows it on the line.
+NO_COVER = re.compile(r"#\s*pragma[:\s]?\s*no\s*cover(?P<rest>.*)", re.IGNORECASE)
+
+
+def test_coverage_exclusions_give_a_reason() -> None:
+    # A line leaves coverage only with the pragma and a reason in the same comment (M2-D4).
+    bare = [
+        f"{path.relative_to(REPO_ROOT).as_posix()}:{number}"
+        for source in pyproject()["tool"]["coverage"]["run"]["source"]
+        for path in sorted((REPO_ROOT / source).rglob("*.py"))
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1)
+        if (match := NO_COVER.search(line)) and not re.search(r"\w", match.group("rest"))
+    ]
+    assert bare == []
+
+
 def test_pyright_defers_to_mypy() -> None:
     assert pyproject()["tool"]["pyright"]["typeCheckingMode"] == "basic"
 
