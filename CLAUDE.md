@@ -82,8 +82,8 @@ task, only one fresh review per branch; commits, pull requests and repo document
 attribution (no co-author trailer, no "generated with" line, no text saying an AI wrote
 something).
 
-**Branches and commits.** Each phase works on its own branch, with a commit per task. The review
-gate is the pull request into `main`. Never commit to `main` directly. Never push or open a pull
+**Branches and commits.** Each phase works on its own branch. Each task has a test commit, then its
+code commits (Testing). The review gate is the pull request into `main`. Never commit to `main` directly. Never push or open a pull
 request without asking: pushing publishes.
 
 **One pull request at a time.** Branch from an up-to-date `main`, finish, open the pull request,
@@ -113,10 +113,10 @@ plus these project rules:
 - Code is written test-first: the harness, metrics, scoring, cache, CLI, schemas, and the demo
   Worker with its cap. Per task, the tests are written from the plan and committed alone as
   `test(<scope>): ...`; the code follows in later commits.
-- **R1, test commits fail first.** A `test` commit touches only `tests/**`. The test modules it
-  adds or changes fail at that commit (an import error counts) and pass at the head of the pull
-  request. A test commit that pins behaviour that already exists carries
-  `Test-First: characterisation, <reason>`.
+- **R1, test commits fail first.** A `test` commit touches only `tests/**` and removes no test
+  module. Each test module it adds or changes fails at that commit when run on its own (an import
+  error counts) and passes at the head of the pull request. A test commit that pins behaviour
+  that already exists carries `Test-First: characterisation, <reason>`.
 - **R2, every other test change is explained.** Any other commit that touches `tests/**` carries
   `Test-Change: <reason>`. Review reads those changes first.
 - CI checks R1 and R2 on every pull request (`scripts/check_test_first.py`). It also requires
