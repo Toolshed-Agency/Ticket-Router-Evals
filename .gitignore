@@ -227,3 +227,8 @@ python_modules/
 .wrangler/
 # wrangler dev keeps a Worker's local secrets here
 .dev.vars*
+
+# Claude Code's per-person settings; the shared deny rules are in .claude/settings.json
+.claude/settings.local.json
+# mutmut's copy of the code with mutations applied
+mutants/

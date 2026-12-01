@@ -1,17 +1,23 @@
 # Open work
 
-Everything still to do. Items leave this file when they ship. As of 2026-11-20.
+Everything still to do. Items leave this file when they ship. As of 2026-11-24.
 
 ## Now
 
 - [x] Walk through the scope part by part and agree what each piece is for.
 - [x] Review and approve the design spec (approved 2026-11-18):
       [specs/2026-11-17-ticket-router-evals-design.md](specs/2026-11-17-ticket-router-evals-design.md).
-- [ ] Send the open questions (spec section 15) to the people who own them, plus one more: secret
-      scanning and push protection switched on for the repo by an org admin.
-- [ ] Allow only merge commits on the repo (CLAUDE.md, "One pull request at a time"). Like secret
-      scanning, it needs a repo admin: the Maintain role cannot change it (the API refused,
-      2026-11-20).
+- [ ] Send the open questions (spec section 15) to the people who own them.
+- [ ] When repo admin access arrives (M2-D11 in
+      [plans/2026-11-24-m2-dev-checks.md](plans/2026-11-24-m2-dev-checks.md)). The Maintain role
+      cannot change these (the API refused, 2026-11-20 and 2026-11-24):
+  - [ ] A ruleset on `main`: a pull request required; the checks `checks (3.14)`, `test-first`,
+        `audit` and `secret-scan` required; no force-push or deletion; merge commits only
+        (CLAUDE.md, "One pull request at a time").
+  - [ ] CodeQL default setup (code scanning). Confirm the free-tier limits before switching it on.
+  - [ ] Secret scanning and push protection.
+- [ ] Set the mutation testing floor after the first weekly `mutation.yml` run on `main`, in its
+      own pull request (M2-D5).
 - [x] Write the plan for phase 1: [plans/2026-11-18-phase-1-foundation.md](plans/2026-11-18-phase-1-foundation.md).
 - [x] Phase 1, Tasks 1 to 5: the uv project, Ruff, mypy, pytest, the boundary test, secret checks
       and `ci.yml`.
@@ -48,6 +54,10 @@ Everything still to do. Items leave this file when they ship. As of 2026-11-20.
 - Phase 3: the split script (seeded, stratified) assigns tickets to dev and test at the freeze and
   writes `data/VERSION`.
   `data/scenarios.csv` is not read while tuning: its premises summarise every ticket.
+- Phase 3: when the frozen test-set file is added, deny edits to it in `.claude/settings.json`,
+  beside `Edit(/data/test.lock)` (M2-D7).
+- Phase 4: add the metrics and scoring modules to `[tool.mutmut]` in `pyproject.toml`, and
+  Hypothesis properties for the metrics (M2-D5, M2-D6).
 - Phase 4: the file format for re-run coverage verdicts after a gold `issues` correction (spec
   section 7, corrections), committed beside the runs it updates.
 - Phase 4: the parser for model answers rejects a JSON object that repeats a key before
@@ -93,9 +103,8 @@ Everything still to do. Items leave this file when they ship. As of 2026-11-20.
 
 Not planned. Each would be its own short pull request, if taken up later.
 
-- CodeQL code scanning (a GitHub Actions workflow on pushes and pull requests) and a
-  `SECURITY.md` that says how to report a vulnerability privately. Offered and deferred on
-  2026-11-20. Confirm the free-tier limits before switching anything on.
+- A `SECURITY.md` that says how to report a vulnerability privately. Offered and deferred on
+  2026-11-20. (CodeQL, offered with it, is now in the admin checklist under Now.)
 
 ## Questions found while reading the scope
 

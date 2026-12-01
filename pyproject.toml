@@ -23,9 +23,17 @@ module-name = ["harness", "router", "evals"]
 [dependency-groups]
 dev = [
     "actionlint-py==1.7.12.25",
+    "coverage==7.17.3",
+    "diff-cover==11.0.3",
+    "hypothesis==6.170.15",
+    "mutmut==3.8.1",
     "mypy==2.4.1",
+    "pip-audit==2.10.1",
+    "pre-commit==4.7.0",
     "pytest==9.2.0",
+    "pytest-randomly==5.1.0",
     "ruff==0.17.5",
+    "zizmor==1.32.0",
 ]
 probes = [
     "google-genai>=3.5.0",
@@ -42,18 +50,57 @@ extend-exclude = ["*.md"]
 # Bugs, imports, modern syntax, simplifications, Ruff's own, pytest style, security (plan P1-D4).
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "PT", "S"]
 
+[tool.ruff.lint.isort]
+# The repo's packages sort as first-party even when a test commit imports a module that its
+# code commit writes later (CLAUDE.md, Testing): Ruff otherwise reads it as third-party.
+known-first-party = ["evals", "harness", "router", "scripts", "tests"]
+
 [tool.ruff.lint.per-file-ignores]
 # Tests assert (S101) and run git and python as subprocesses with fixed arguments (S603, S607).
 "tests/**" = ["S101", "S603", "S607"]
+# The CI scripts run git and the test command as subprocesses, without a shell (S603, S607).
+"scripts/**" = ["S603", "S607"]
 
 [tool.mypy]
 strict = true
 python_version = "3.14"
 plugins = ["pydantic.mypy"]
-files = ["harness", "router", "evals", "tests"]
+files = ["harness", "router", "evals", "scripts", "tests"]
+
+[[tool.mypy.overrides]]
+# PyYAML (from pre-commit) ships no type stubs; tests read the workflow and hook files with it.
+module = ["yaml"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-ra --strict-markers --strict-config"
 xfail_strict = true
+
+[tool.coverage.run]
+# Branch coverage over the packages and the CI scripts that gate merges (plan M2-D4).
+branch = true
+source = ["harness", "router", "evals", "scripts"]
+
+[tool.coverage.report]
+# The floor's only home. Raised by hand in a commit when coverage rises; never lowered (M2-D4).
+precision = 2
+fail_under = 97.71
+
+[tool.mutmut]
+# Weekly mutation report on Linux (M2-D5): the modules that could corrupt gold labels, the
+# test-set lock or results files. Phase 4 adds metrics and scoring.
+source_paths = ["harness", "router", "evals"]
+only_mutate = ["evals/dataset.py", "evals/validate.py", "harness/results.py"]
+pytest_add_cli_args_test_selection = [
+    "tests/test_dataset.py",
+    "tests/test_dataset_properties.py",
+    "tests/test_validate.py",
+    "tests/test_results.py",
+]
+
+[tool.pyright]
+# For editors only: mypy strict is the gate, and a complaint only Pyright makes changes no code
+# (M2-D13).
+typeCheckingMode = "basic"

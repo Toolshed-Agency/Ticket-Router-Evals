@@ -12,8 +12,8 @@ result visible.
 traceable to a committed results file. Credibility is the product. A number that is fudged, typed
 in by hand or cannot be reproduced destroys it.
 
-Status as of 2026-11-20: phases 1 and 2 are merged; phase 3 (the dataset) is next, and its plan
-is not written yet. Phase 1 built the project, its checks and CI, and four of the five probes (the
+Status as of 2026-11-24: phases 1 and 2 and M2 (the dev checks) are merged; phase 3 (the
+dataset) is next, and its plan is not written yet. Phase 1 built the project, its checks and CI, and four of the five probes (the
 Pages domain probe waits for the subdomain and a DNS record). Phase 2 added the contracts, the
 policy, the labelling guide, the scenario list and the rubric draft. The
 design spec is approved and updated with the probe results and the phase 2 contracts:
@@ -41,9 +41,21 @@ See also [docs/engineering/OPEN-WORK.md](docs/engineering/OPEN-WORK.md).
 
 ## How we work
 
-Developed with the superpowers plugin (the process: brainstorm, spec, plan, build, review, verify)
-and the maintainer's `app-build-playbook` skill (the engineering rules). Neither is part of this
-repo. Where they conflict, this file wins.
+Developed with the superpowers plugin (the process: brainstorm, spec, plan, build, review, verify),
+the maintainer's `app-build-playbook` skill (the engineering rules), and the maintainer's tooling
+that runs this repo's checks when a session's turn ends (configured in `.claude/dev-playbook.json`).
+None of them is part of this repo, and nothing here needs them: CI runs every check. Where they
+conflict, this file wins.
+
+**Sessions.** Each session starts fresh, with its effort set at the start and not changed during
+it.
+
+| Session | Effort | Does | Ends with |
+|---|---|---|---|
+| Think | high | design, plan, boundary cases, rule documents | a committed document |
+| Build | medium | 2 to 4 plan tasks: per task, a test commit, then code commits | a clean commit |
+| Review | high | one review of the whole branch against the spec and plan, correctness only | findings; fixes go to a build session |
+| Debug | high | a failure a build session could not fix in two tries | a failing test that reproduces it, then the fix |
 
 **Decision tiers**
 
@@ -57,14 +69,21 @@ A question is not a go: answer it, then wait for an explicit go.
 
 **Planning.** One design spec for the whole project. Then one plan per phase, written just before
 that phase starts, not weeks ahead. Each plan lists its sticky decisions, and they are approved
-with the plan.
+with the plan. Each plan also has: verified preconditions, environment facts with the command that
+checked each, a decisions table, steps that each end in a verification, known pitfalls, rollback
+and an execution log.
 
 **Execution.** Inside an approved phase, work continues without pausing. It stops for a new sticky
 decision, for anything that contradicts the plan (say so before continuing), or at the end of the
 phase. Superpowers' "rulings, not stalls" covers shaped and trivial decisions only.
+Superpowers runs the steps, with these overrides: sticky decisions stop the work (Decision tiers);
+the test-first form under Testing replaces red-green for each assertion; there is no reviewer per
+task, only one fresh review per branch; commits, pull requests and repo documents carry no AI
+attribution (no co-author trailer, no "generated with" line, no text saying an AI wrote
+something).
 
-**Branches and commits.** Each phase works on its own branch, with a commit per task. The review
-gate is the pull request into `main`. Never commit to `main` directly. Never push or open a pull
+**Branches and commits.** Each phase works on its own branch. Each task has a test commit, then its
+code commits (Testing). The review gate is the pull request into `main`. Never commit to `main` directly. Never push or open a pull
 request without asking: pushing publishes.
 
 **One pull request at a time.** Branch from an up-to-date `main`, finish, open the pull request,
@@ -92,7 +111,19 @@ plus these project rules:
 
 **Testing**
 - Code is written test-first: the harness, metrics, scoring, cache, CLI, schemas, and the demo
-  Worker with its cap.
+  Worker with its cap. Per task, the tests are written from the plan and committed alone as
+  `test(<scope>): ...`; the code follows in later commits.
+- **R1, test commits fail first.** A `test` commit touches only `tests/**` and removes no test
+  module. Each test module it adds or changes fails at that commit when run on its own (an import
+  error counts) and passes at the head of the pull request. A test commit that pins behaviour
+  that already exists carries `Test-First: characterisation, <reason>`.
+- **R2, every other test change is explained.** Any other commit that touches `tests/**` carries
+  `Test-Change: <reason>`. Review reads those changes first.
+- CI checks R1 and R2 on every pull request (`scripts/check_test_first.py`). It also requires
+  branch coverage at or above `fail_under` in `pyproject.toml` (raised by hand when coverage
+  rises, never lowered), and 100% of changed lines covered unless excluded with
+  `# pragma: no cover` and a reason. Mutation testing runs weekly on the modules in
+  `[tool.mutmut]`.
 - Prompts are tested by the eval on the dev set. A prompt change is done when its run is committed
   and compared against the previous one.
 - The dataset is tested by validation in CI: schema, allowed values, mix targets, and the test-set
@@ -128,7 +159,7 @@ maintainer caught the first; audits once everything was written found the rest (
    reviewer who did not write it gets one brief: check this draft against these named files and
    list the conflicts. This replaces broad audits of all the rule documents once they are
    written; the review of the whole branch at the end of a phase stays.
-4. **A fresh session for each phase,** loading superpowers' executing-plans and
+4. **A fresh session for each 2 to 4 tasks,** loading superpowers' executing-plans and
    test-driven-development skills at the start. Drafts written late in a long session, after its
    earlier context has been summarised, pick up stale text from earlier work.
 5. **No silent decisions.** Label definitions, policy wording and rubric wording are sticky
@@ -170,3 +201,7 @@ Add each one here when it exists. All run from the repo root; uv installs Python
 | `uv run mypy` | Type checks in strict mode |
 | `uv run pytest` | Runs the tests |
 | `uv run python -m evals.export_schemas` | Rewrites the published JSON Schemas in `docs/schemas/` after a contract changes |
+| `uv run pre-commit install` | Installs the git hooks once per clone: Ruff on commit, mypy and the tests on push |
+| `uv run coverage run -m pytest && uv run coverage report` | Runs the tests with branch coverage; fails below the floor |
+| `uv run python scripts/check_test_first.py --base main` | Checks R1 and R2 on the branch's commits |
+| `uv run mutmut run` | Mutation testing; Linux or WSL only |

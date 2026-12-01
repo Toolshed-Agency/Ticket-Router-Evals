@@ -1,0 +1,20 @@
+{
+  "static": "uv run ruff format --check . && uv run ruff check . && uv run mypy",
+  "test": "uv run pytest -q -p no:cacheprovider {exclude}",
+  "exclude": "--ignore={file}",
+  "testGlobs": ["tests/**"],
+  "watch": [
+    "**/*.py",
+    "**/*.md",
+    "**/*.csv",
+    "**/*.jsonl",
+    "**/*.json",
+    "**/*.toml",
+    "uv.lock",
+    ".github/workflows/*.yml",
+    ".pre-commit-config.yaml"
+  ],
+  "timeoutSeconds": 600,
+  "format": "uv run ruff format {file}",
+  "formatGlobs": ["**/*.py"]
+}
