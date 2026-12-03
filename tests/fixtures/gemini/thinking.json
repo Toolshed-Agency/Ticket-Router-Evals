@@ -1,0 +1,23 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {"text": "The ticket is about a duplicate charge.", "thought": true},
+          {"text": "{\"team\": "},
+          {"text": "\"billing\"}"}
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 1639,
+    "candidatesTokenCount": 170,
+    "thoughtsTokenCount": 412,
+    "totalTokenCount": 2221
+  },
+  "modelVersion": "gemini-3.5-flash-lite"
+}
