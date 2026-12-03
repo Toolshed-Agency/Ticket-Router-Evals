@@ -45,9 +45,6 @@ Everything still to do. Items leave this file when they ship. As of 2026-12-04.
 
 ## Follow-ups for later phases
 
-- Windows only: `tests/test_check_test_first.py::test_non_ascii_test_path_is_read_unquoted`
-  sometimes writes non-UTF-8 bytes to pytest's captured output, and every later test errors
-  (seen twice on 2026-12-04; CI on Linux unaffected). A debug session.
 - Phase 4: `ticket-evals validate-data` wraps `evals.validate` and `evals.freeze.check_lock`.
 - Phase 4: add the metrics and scoring modules to `[tool.mutmut]` in `pyproject.toml`, and
   Hypothesis properties for the metrics (M2-D5, M2-D6).
