@@ -63,13 +63,16 @@ class PriceEntry(_Frozen):
 
 class Provenance(_Frozen):
     """Everything needed to say exactly what was run. `dataset_version` is set exactly when
-    `split` is `dev` or `test`; it is null for a run on your own ticket file."""
+    `split` is `dev` or `test`; it is null for a run on your own ticket file. `fewshot_sha256`,
+    the hash of the few-shot id list a dev run left out, is set exactly when `split` is `dev`
+    (plan P4-D19)."""
 
     git_commit: Annotated[str, Field(pattern=r"^[0-9a-f]{40}$")]
     git_dirty: StrictBool  # uncommitted changes when the run started (plan P4-D7)
     dataset_version: Version | None
     dataset_sha256: Sha256
     split: Text  # "dev", "test", or the path of a user's own ticket file
+    fewshot_sha256: Sha256 | None
     router: Text
     switches_off: list[Text]
     prompt_sha256: Sha256 | None
@@ -84,6 +87,8 @@ class Provenance(_Frozen):
     def _split_has_a_version(self) -> Self:
         if (self.split in SPLITS) != (self.dataset_version is not None):
             raise ValueError("dataset_version is set exactly when split is dev or test")
+        if (self.split == "dev") != (self.fewshot_sha256 is not None):
+            raise ValueError("fewshot_sha256 is set exactly when split is dev")
         return self
 
 

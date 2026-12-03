@@ -1,8 +1,8 @@
 """A Ledgerly run, start to end (spec sections 5 and 6; plan Task 8, P4-D7, P4-D14).
 
 `load_population` reads the tickets a run scores, `assemble` turns the runner's outcomes into a
-`ResultsFile`, and `rescore` recomputes a stored run's scores and aggregates from today's ticket
-file and lists every difference.
+`ResultsFile`, and `rescore` rebuilds the run's population and recomputes its scores and
+aggregates from today's ticket file, listing every difference (P4-D18, P4-D19).
 """
 
 import hashlib
@@ -54,6 +54,7 @@ class Population:
     split: str
     dataset_version: str | None
     dataset_sha256: str
+    fewshot_sha256: str | None = None  # set for a dev run only (P4-D19)
 
 
 def _git(root: Path, *args: str) -> str:
@@ -99,12 +100,21 @@ def _fewshot_ids(root: Path, dev: Mapping[str, TicketRecord]) -> set[str]:
 
 def load_population(root: Path, *, split: str | None, data: Path | None) -> Population:
     """The tickets for `--split dev|test` or `--data <path>` (exactly one). Dev leaves out the
-    few-shot ids; test needs a matching lock; your own file scores every ticket."""
+    few-shot ids; test needs a matching lock; your own file scores every ticket, and is refused
+    when its content is a split file's, renamed or not (P4-D18)."""
     if (split is None) == (data is None):
         raise ValueError("give a split or a ticket file, not both or neither")
     if data is not None:
+        digest = _sha256(data)
+        for name, relative in _SPLIT_FILES.items():
+            path = root / relative
+            if path.is_file() and _sha256(path) == digest:
+                raise Refused(
+                    f"{data}: the same tickets as {relative.as_posix()}; use --split {name}, "
+                    "which applies that split's guards"
+                )
         by_id = {r.id: r for r in load_tickets(data)}
-        return Population(by_id, split_label(data, root), None, _sha256(data))
+        return Population(by_id, split_label(data, root), None, digest)
     if split not in _SPLIT_FILES:
         raise ValueError(f"split must be dev or test, not {split!r}")
     if split == "test":
@@ -118,11 +128,13 @@ def load_population(root: Path, *, split: str | None, data: Path | None) -> Popu
         )
     path = root / _SPLIT_FILES[split]
     by_id = {r.id: r for r in load_tickets(path)}
+    fewshot_sha256 = None
     if split == "dev":
         for ticket_id in _fewshot_ids(root, by_id):
             del by_id[ticket_id]
+        fewshot_sha256 = _sha256(root / FEWSHOT_IDS)
     version = read_dataset_version(root / VERSION)
-    return Population(by_id, split, version, _sha256(path))
+    return Population(by_id, split, version, _sha256(path), fewshot_sha256)
 
 
 def _output(stored: object) -> RouterOutput | None:
@@ -182,6 +194,7 @@ def assemble(
         dataset_version=population.dataset_version,
         dataset_sha256=population.dataset_sha256,
         split=population.split,
+        fewshot_sha256=population.fewshot_sha256,
         router=router_name,
         switches_off=sorted(switches_off),
         prompt_sha256=prompt_sha256,
@@ -231,10 +244,36 @@ def _aggregate_differences(stored: list[Aggregate], fresh: list[Aggregate]) -> l
     return differences
 
 
+def _population_differences(
+    root: Path, results: ResultsFile, records: Mapping[str, TicketRecord]
+) -> list[str]:
+    """The run's population rebuilt (P4-D19): every ticket of the file, less a dev run's few-shot
+    ids, which must be the list the run used. Each missing or extra ticket id is reported."""
+    expected = set(records)
+    if results.provenance.split == "dev":
+        fewshot = root / FEWSHOT_IDS
+        if not fewshot.is_file():
+            return [f"{FEWSHOT_IDS.as_posix()}: the dev run's few-shot list is not there"]
+        today = _sha256(fewshot)
+        if today != results.provenance.fewshot_sha256:
+            return [
+                f"fewshot_sha256: the run used {results.provenance.fewshot_sha256}, "
+                f"{FEWSHOT_IDS.as_posix()} is now {today}"
+            ]
+        expected -= _fewshot_ids(root, records)
+    stored = {t.ticket_id for t in results.tickets}
+    differences: list[str] = []
+    if extra := sorted(stored - expected):
+        differences.append(f"tickets not in the run's population: {', '.join(extra)}")
+    if missing := sorted(expected - stored):
+        differences.append(f"tickets missing from the results file: {', '.join(missing)}")
+    return differences
+
+
 def rescore(root: Path, results: ResultsFile) -> list[str]:
     """Every difference between the stored scores and aggregates and those recomputed from the
-    ticket file today; empty when there is none. A changed ticket file is the only difference
-    reported, since nothing recomputed from it would be comparable."""
+    ticket file today; empty when there is none. A changed ticket file, few-shot list or
+    population is the only difference reported, since nothing recomputed would be comparable."""
     path = _ticket_file(root, results.provenance.split)
     if not path.is_file():
         return [f"{path}: the run's ticket file is not there"]
@@ -245,10 +284,9 @@ def rescore(root: Path, results: ResultsFile) -> list[str]:
             f"{path} is now {today}"
         ]
     records = {r.id: r for r in load_tickets(path)}
-    unknown = [t.ticket_id for t in results.tickets if t.ticket_id not in records]
-    if unknown:
-        return [f"tickets not in {path}: {', '.join(unknown)}"]
-    differences: list[str] = []
+    differences = _population_differences(root, results, records)
+    if differences:
+        return differences
     for stored in results.tickets:
         fresh = _ticket_result(records[stored.ticket_id], _as_outcome(stored))
         for field in ("passed", "pii_leak"):
