@@ -232,9 +232,9 @@ def test_split_is_deterministic(repo: Path) -> None:
 def test_split_spreads_language_and_team(repo: Path) -> None:
     records = _records(repo)
     _, test = split(records)
-    for key in (lambda r: r.gold.language, lambda r: r.gold.team):
-        total = Counter(key(r) for r in records)
-        in_test = Counter(key(r) for r in test)
+    for field in ("language", "team"):
+        total = Counter(getattr(r.gold, field) for r in records)
+        in_test = Counter(getattr(r.gold, field) for r in test)
         for value, n in total.items():
             assert abs(in_test[value] - n / 4) <= 2, (value, in_test[value], n)
 

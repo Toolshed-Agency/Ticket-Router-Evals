@@ -4,12 +4,20 @@
 labels while they are being edited: the source and label formats, each ticket against its
 scenario, the record rules, the whole-dataset rules, invisible characters and, once the second
 pass has run, the re-check log (plan P3-D12). It writes nothing.
+
+`python -m evals.freeze freeze` runs the same check and, only if it finds nothing and no output
+exists yet, splits the 200 records into dev and test with a fixed seed (plan P3-D7) and writes
+`data/tickets_dev.jsonl`, `data/tickets_test.jsonl`, `data/VERSION` and `data/test.lock`.
 """
 
 import argparse
+import hashlib
 import io
+import json
+import random
 import sys
 import unicodedata
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Final, cast
@@ -17,7 +25,7 @@ from typing import Final, cast
 from pydantic import ValidationError
 
 from evals import labels as _labels
-from evals.dataset import CANARY, TicketRecord
+from evals.dataset import CANARY, Slice, TicketRecord
 from evals.labels import (
     LabelRow,
     LabelsError,
@@ -26,6 +34,7 @@ from evals.labels import (
     read_rounds,
     recheck_problems,
 )
+from evals.mix import SLICE_SPLIT
 from evals.scenarios import Scenario, read_csv
 from evals.sources import SourceError, TicketSource, read_tickets, ticket_id
 from evals.validate import validate_records
@@ -36,6 +45,15 @@ TICKETS: Final = Path("data/tickets.md")
 LABELS: Final = _labels.LABELS_DIR
 LABELLER: Final = _labels.LABELLER
 LOG: Final = _labels.LOG
+DEV: Final = Path("data/tickets_dev.jsonl")
+TEST: Final = Path("data/tickets_test.jsonl")
+VERSION: Final = Path("data/VERSION")
+LOCK: Final = Path("data/test.lock")
+
+# Plan P3-D7: fixed, with no option to change them.
+SEED: Final = 20261201
+DRAWS: Final = 1000
+DATASET_VERSION: Final = "1.0"
 
 # Plan P3-D13. Urdu uses the zero-width non-joiner and joiner, so they are allowed.
 INVISIBLE_CATEGORIES: Final = ("Cf", "Zl", "Zp")
@@ -131,26 +149,119 @@ def _invisible(tickets: Sequence[TicketSource]) -> list[str]:
 
 def check(repo: Path) -> list[str]:
     """Every problem in the ticket source and the labeller's labels; empty when ready."""
+    return _check(repo)[1]
+
+
+def _check(repo: Path) -> tuple[list[TicketRecord], list[str]]:
     try:
         drafted_by, tickets = read_tickets(repo / TICKETS)
         labels = read_labels(repo / LABELLER)
         rounds = read_rounds(repo / LABELS)
         log = read_disagreements(repo / LOG)
     except (SourceError, LabelsError) as error:
-        return [str(error)]
+        return [], [str(error)]
     scenarios = read_csv(repo / SCENARIOS)
     records, problems = build_records(drafted_by, tickets, scenarios, labels)
     problems += _invisible(tickets) + validate_records(records)
-    return problems + recheck_problems(labels, rounds, log)
+    return records, problems + recheck_problems(labels, rounds, log)
+
+
+def score(test: Sequence[TicketRecord], everything: Sequence[TicketRecord]) -> int:
+    """How far test is from a quarter of every language and team: the sum of
+    (4 x count in test - count in everything) squared. Lower is better."""
+    total = 0
+    for field in ("language", "team"):
+        in_test = Counter(getattr(r.gold, field) for r in test)
+        for value, n in Counter(getattr(r.gold, field) for r in everything).items():
+            total += (4 * in_test[value] - n) ** 2
+    return total
+
+
+def split(records: Sequence[TicketRecord]) -> tuple[list[TicketRecord], list[TicketRecord]]:
+    """Dev and test, each sorted by id: the best of DRAWS stratified draws (plan P3-D7).
+
+    Each draw gives every record a key from `random()`, the only call whose sequence Python
+    guarantees across versions, and takes the lowest keys in each slice for test. Ties in score
+    go to the earliest draw. The input's order does not matter.
+    """
+    rng = random.Random(SEED)  # noqa: S311 - a reproducible split, not a secret
+    ordered = sorted(records, key=lambda r: r.id)
+    best: tuple[int, set[str]] = (sys.maxsize, set())
+    for _ in range(DRAWS):
+        keys = {r.id: rng.random() for r in ordered}
+        test_ids: set[str] = set()
+        for slice_ in Slice:
+            members = sorted(
+                (r for r in ordered if r.meta is not None and r.meta.slice is slice_),
+                key=lambda r: (keys[r.id], r.id),
+            )
+            test_ids |= {r.id for r in members[: SLICE_SPLIT[slice_][1]]}
+        s = score([r for r in ordered if r.id in test_ids], ordered)
+        if s < best[0]:
+            best = (s, test_ids)
+    chosen = best[1]
+    return [r for r in ordered if r.id not in chosen], [r for r in ordered if r.id in chosen]
+
+
+def lock_line(test_file: bytes) -> str:
+    """The lock: the SHA-256 of the test file with LF line endings, in `sha256sum`'s format."""
+    digest = hashlib.sha256(test_file.replace(b"\r\n", b"\n")).hexdigest()
+    return f"{digest}  {TEST.name}\n"
+
+
+def check_lock(repo: Path) -> list[str]:
+    """Empty when the test file matches its lock."""
+    missing = [f"{path}: missing" for path in (TEST, LOCK) if not (repo / path).is_file()]
+    if missing:
+        return missing
+    expected = lock_line((repo / TEST).read_bytes())
+    if (repo / LOCK).read_text(encoding="utf-8") != expected:
+        return [f"{TEST}: does not match {LOCK}; the test set must not change"]
+    return []
+
+
+def write_jsonl(path: Path, records: Sequence[TicketRecord]) -> None:
+    """One record per line, sorted by id, Urdu as itself, LF line endings."""
+    lines = [
+        json.dumps(r.model_dump(mode="json"), ensure_ascii=False)
+        for r in sorted(records, key=lambda r: r.id)
+    ]
+    path.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8", newline="\n")
+
+
+def freeze(repo: Path) -> list[str]:
+    """Writes the dataset once; returns the problems instead, writing nothing, if `check` finds
+    any or an output already exists."""
+    existing = [f"{p}: already exists" for p in (DEV, TEST, VERSION, LOCK) if (repo / p).exists()]
+    if existing:
+        return existing
+    records, problems = _check(repo)
+    if problems:
+        return problems
+    dev, test = split(records)
+    write_jsonl(repo / DEV, dev)
+    write_jsonl(repo / TEST, test)
+    (repo / VERSION).write_text(f"{DATASET_VERSION}\n", encoding="utf-8", newline="\n")
+    lock = lock_line((repo / TEST).read_bytes())
+    (repo / LOCK).write_text(lock, encoding="utf-8", newline="\n")
+    return []
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m evals.freeze", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check", help="report every problem in the tickets and labels")
-    parser.parse_args(argv)
+    commands.add_parser("freeze", help="split and write the dataset once, if check passes")
+    args = parser.parse_args(argv)
     cast(io.TextIOWrapper, sys.stdout).reconfigure(encoding="utf-8")  # problems may quote Urdu
-    problems = check(REPO)
+    if args.command == "freeze":
+        problems = freeze(REPO)
+        if not problems:
+            for path in (DEV, TEST, VERSION, LOCK):
+                print(f"wrote {path.as_posix()}")
+            return 0
+    else:
+        problems = check(REPO)
     for problem in problems:
         print(problem)
     print(f"{len(problems)} problems" if problems else "no problems")
