@@ -96,6 +96,9 @@ its value. Issue coverage (phase 6): pooled, covered gold issues ÷ gold issues 
 | P4-D15 | **Retries and the cache.** Every request has a 120 s timeout. Retried, up to 8 attempts: 429 (except a daily quota), 500, 502, 503, 504, timeouts and connection errors; the wait is the provider's retry delay when given, else `min(64, 2 ** attempt)` s with full jitter. A 429 whose quota id contains `PerDay` stops the run as incomplete. Any other 4xx is fatal. Cache key: SHA-256 of canonical JSON of the provider, the model, the exact request body and the repeat number (section 5). Only successful responses are cached, the model's text even when it is not valid; never errors. One file per key under `.cache/responses/` (already gitignored), written to a temporary file and renamed; a corrupt entry is an error naming the file. An entry keeps the tokens and the successful attempt's latency; cost is recomputed from tokens and the run's price entry, which provenance records | Cost stored in the cache; errors cached | Section 6's retries and resume; a cached rerun keeps its original tokens, latency and so cost (section 8) |
 | P4-D16 | **Strict JSON for model answers** (OPEN-WORK): `harness/parsing.py`'s `strict_json_object(text)` refuses a repeated key, `NaN` and `Infinity`, and anything but one JSON object, so a sloppy answer is never quietly repaired. v2 and v3 use it (phase 5); v1's lenient parser does not | Let each router parse | Schema validity would otherwise be flattered |
 | P4-D17 | **Mutation report:** `harness/stats.py`, `harness/pii.py`, `evals/scoring.py` and `evals/metrics.py` join `only_mutate`, their tests the selection. Hypothesis properties for the metrics (M2-D6) | Wait for the mutation floor | OPEN-WORK; the metrics are what the site publishes |
+| P4-D18 | **`--data` cannot be a split file.** `load_population` refuses a `--data` file whose content hash (the hash `dataset_sha256` uses) equals that of `data/tickets_dev.jsonl` or `data/tickets_test.jsonl`, so a renamed copy is refused too; the message points at `--split` | Compare paths only; allow it | Session F review: `--data data/tickets_test.jsonl` scored the test set with no `--confirm-test`, lock or clean-tree check, and `--data` on the dev file scored the few-shot tickets. Approved by Ajlal 2026-12-04 |
+| P4-D19 | **`rescore` checks the whole population.** Provenance gains `fewshot_sha256`: the SHA-256 of `data/fewshot_ids.txt` for a dev run, `null` otherwise. `rescore` rebuilds the population (test: every ticket; dev: minus the few-shot ids, refused when the file's hash differs from the stored one; `--data`: every ticket of the file) and reports each missing or extra ticket id. Breaking change to the results file format (`!` and `BREAKING CHANGE:`); the JSON Schemas re-exported | Rebuild from today's few-shot list with no format change | Session F review: a results file with its failing tickets removed rescored clean at a 100% pass rate. Approved by Ajlal 2026-12-04 |
+| P4-D20 | **`rescore` checks cost.** Per ticket, `cost_usd` must equal (input tokens × input price + output tokens × output price) ÷ 1,000,000 from the stored tokens and `provenance.prices`, within 1e-12 USD (a ticket's cost is summed over its calls, so float summation order can differ); the tolerance is documented in the methodology | Store a cost per call and require exact equality | Session F review: every `cost_usd` set to 0 rescored clean. Approved by Ajlal 2026-12-04 |
 
 **Shaped (flagged, not blocking):**
 - The module split in the Architecture and File structure; provider name `gemini`.
@@ -182,7 +185,8 @@ its value. Issue coverage (phase 6): pooled, covered gold issues ÷ gold issues 
 | C | 4, 5, 6 | Build, effort medium; Task 5's live check needs `GEMINI_API_KEY` in `.env` |
 | D | 7, 8, 9 | Build, effort medium |
 | E | 10, 11 | Build, effort medium |
-| F | review of the branch | Review, effort high, then the pull request |
+| F | review of the branch | Review, effort high |
+| G | 12, then Task 11 step 3 | Build, effort medium: the review's fixes, then the pull request |
 
 ---
 
@@ -511,10 +515,30 @@ CallRecord, request: ModelRequest, response: ModelResponse)`, `Tracer.close()` (
   OPEN-WORK: shipped phase 4 items removed; new follow-ups added (phase 8 uses exit code 3;
   phase 6 adds `--no-judge`, `issue_coverage` and the coverage re-run file). Raise `fail_under`
   if coverage rose. The execution log filled in. Commit `docs: record phase 4 as done`.
-- [ ] **Step 2: Session F, a fresh review** of the branch against the spec and this plan,
-  correctness only; findings fixed in a build session, each test change with `Test-Change`.
+- [x] **Step 2: Session F, a fresh review** of the branch against the spec and this plan,
+  correctness only; findings fixed in a build session (Task 12), each test change with
+  `Test-Change`.
 - [ ] **Step 3:** `uv run python scripts/check_test_first.py --base main` clean; ask before
   pushing; the pull request (Why / What changes / How it was checked); CI green; merge commit.
+
+### Task 12: The review's fixes (session G)
+
+Findings from session F's review (2026-12-04). Each fix gets a failing test first; a change to an
+existing test carries `Test-Change`.
+
+- [ ] **Step 1: The test-set and population guards.** P4-D18 (`--data` refuses a split file's
+  content); P4-D19 (`fewshot_sha256` in provenance, `rescore` reports missing and extra ticket
+  ids, the schemas re-exported, the commit marked breaking); `compare` refuses two runs whose
+  ticket id sets differ.
+- [ ] **Step 2: Cost.** P4-D20 (`rescore` recomputes each ticket's cost within 1e-12 USD). A
+  Gemini reply with no `usageMetadata` is an unreadable reply (retried), never a silent $0 cost.
+- [ ] **Step 3: Fail early, right exit codes.** A CI run (`_ci_run_url` set) with a dirty tree is
+  refused before the first call. `--max-cost` 0 or below, and `--repeat`/`--limit` below 1, are
+  usage errors (exit 2, argparse `type=`). A 429 with an unreadable body is retried like the
+  other retried statuses. A router with no `name` is refused when it is built, before any call.
+- [ ] **Step 4:** spec and CLAUDE.md updated where they describe these (the results file
+  format, `rescore`, exit codes); `uv run coverage run -m pytest -q`,
+  `uv run python scripts/check_test_first.py --base main` clean; the execution log filled in.
 
 ## Known pitfalls
 
@@ -559,3 +583,4 @@ results file changes in this phase, so nothing else needs restoring.
 | 2026-12-04 | 9 | The `--confirm-test` guard broken once: `test_the_test_split_guards` failed, restored. `uv run coverage run -m pytest -q`: 714 passed, 1 deselected; total 99.70; `evals/cli.py` 100%. `uv run ticket-evals validate-data`: exit 0, 200 tickets (150 dev, 50 test). `uv run python scripts/check_test_first.py --base main`: 22 commits, 0 problems | The CI workflow test went into the test commit (it fails there), not a `Test-Change` commit. A results file that already exists (two runs in the same second) exits 1 and is never overwritten. `validate-data --data` checks the record format only |
 | 2026-12-04 | 10 | OpenTelemetry 1.45.3 uploaded 2026-12-01, under 7 days: pinned 1.45.2. `uv lock` accepts `ticket-router-evals[tracing]` in the dev group, so CI's `uv sync --locked` needs no `--all-extras`. `uv run coverage run -m pytest -q`: 734 passed, 1 deselected; total 99.71; `harness/tracing.py` 100%; `diff-cover` against `main`: 100%. R1 red at 70f1a4a (import error); `check_test_first.py --base main`: 25 commits, 0 problems | `Tracer.call` also takes `provider` and `model` as keywords: the call record and request do not hold the model id `gen_ai.request.model` needs. Spans carry ids, model, tokens, purpose, cached, latency and cost, never ticket text or a key. A `BatchSpanProcessor` on the tracer's own provider sends spans in the background; `close` flushes for at most 10 s and swallows any error. The dev-group exact-pin test now lets the project's own extra through and pins the extra's two packages at one version (`Test-Change`) |
 | 2026-12-04 | 11 | Step 1: `fail_under` raised from 97.71 to 99.00 (total 99.71; the notice is due at 1.00 point above) | CLAUDE.md status and commands, OPEN-WORK updated. Steps 2 and 3 are session F |
+| 2026-12-04 | 11 | Step 2, session F: one fresh reviewer, d85b58d..0b18b60, correctness only. Verdict: with fixes: 1 critical, 3 important, 6 minor; the three main ones confirmed in the code. Checks at 0b18b60: format, lint, mypy clean; `check_test_first.py --base main`: 26 commits, 0 problems; `uv run coverage run -m pytest -q`: 734 passed, 1 deselected, total 99.71; `validate-data` exit 0 | Metric, interval and cost definitions confirmed against the plan's reference values; no `Test-Change` commit weakened a test. P4-D18 to P4-D20 approved by Ajlal; fixes are Task 12 |

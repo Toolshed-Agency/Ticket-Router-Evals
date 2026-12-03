@@ -14,7 +14,7 @@ in by hand or cannot be reproduced destroys it.
 
 Status as of 2026-12-04: phases 1, 2 and 3 (the dataset, version 1.0, frozen) and M2 (the dev
 checks) are done and merged (phase 3 in pull request #9). Phase 4 (the harness) is built on
-`phase-4/harness` (Tasks 1 to 10); its review and pull request are next. Phase 1 built the project, its checks and CI, and four of the five probes (the
+`phase-4/harness` (Tasks 1 to 10) and reviewed; the review's fixes (Task 12) and its pull request are next. Phase 1 built the project, its checks and CI, and four of the five probes (the
 Pages domain probe waits for the subdomain and a DNS record). Phase 2 added the contracts, the
 policy, the labelling guide, the scenario list and the rubric draft. The
 design spec is approved and updated with the probe results and the phase 2 contracts:
