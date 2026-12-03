@@ -22,6 +22,7 @@ POLICY = REPO_ROOT / "context" / "policies.md"
 GUIDE = REPO_ROOT / "docs" / "labeling-guide.md"
 RUBRIC = REPO_ROOT / "evals" / "rubric.md"
 CASES = REPO_ROOT / "docs" / "labeling-cases.md"
+REPORT = REPO_ROOT / "docs" / "labeling-report.md"
 SPEC = REPO_ROOT / "docs" / "engineering" / "specs" / "2026-11-17-ticket-router-evals-design.md"
 
 # A number in figures, with a range and the word after it: "7 days", "5 to 10 business days",
@@ -246,7 +247,9 @@ def test_a_rubric_pass_example_quotes_only_what_the_policy_gives() -> None:
     assert checked, "no numbers found in the rubric's pass examples"
 
 
-@pytest.mark.parametrize("document", [POLICY, GUIDE, RUBRIC, SPEC, CASES], ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "document", [POLICY, GUIDE, RUBRIC, SPEC, CASES, REPORT], ids=lambda p: p.name
+)
 def test_every_link_resolves(document: Path) -> None:
     text = prose(read(document))
     targets = INLINE_LINK.findall(text) + REFERENCE_LINK.findall(text)
