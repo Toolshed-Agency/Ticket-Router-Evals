@@ -9,7 +9,7 @@ import pytest
 from evals import freeze
 from evals.dataset import GoldLabels
 from evals.freeze import check, main
-from evals.labels import LabelRow, read_labels, write_labels
+from evals.labels import LabelRow, flag, read_labels, write_disagreements, write_labels
 from evals.sources import read_tickets, render_tickets
 from router.schema import Channel, Urgency
 from tests.dataset_fixture import write_repo
@@ -136,6 +136,35 @@ def test_urdu_joiners_are_allowed(repo: Path) -> None:
     _body_with(chr(0x200C))(repo)
     _edit_ticket(repo, "LDG-0003", body="Body of" + chr(0x200D) + " ticket 3.")
     assert check(repo) == []
+
+
+def _second_pass_disagrees_on(root: Path, id_: str) -> None:
+    """Round 1 equals the labeller's labels except on one ticket's urgency."""
+    rows = read_labels(root / freeze.LABELLER)
+    labels = rows[id_].labels
+    rows[id_] = replace(rows[id_], labels=labels.model_copy(update={"urgency": Urgency.P4}))
+    write_labels(root / freeze.LABELS / "second-pass-r1.csv", rows.values())
+
+
+def test_check_includes_the_recheck(repo: Path) -> None:
+    _second_pass_disagrees_on(repo, "LDG-0010")
+    problems = check(repo)
+    assert [p for p in problems if "LDG-0010" in p], problems
+    rows = read_labels(repo / freeze.LABELLER)
+    entries = flag(rows, read_labels(repo / freeze.LABELS / "second-pass-r1.csv"), 1)
+    write_disagreements(repo / freeze.LOG, entries)
+    assert any(p.startswith("LDG-0010: round 1: no decision") for p in check(repo))
+    decided = [
+        e.model_copy(update={"decision": "kept", "reason": "P3: it says so"}) for e in entries
+    ]
+    write_disagreements(repo / freeze.LOG, decided)
+    assert check(repo) == []
+
+
+def test_check_reports_an_unreadable_log(repo: Path) -> None:
+    _second_pass_disagrees_on(repo, "LDG-0010")
+    (repo / freeze.LOG).write_text("{not json}\n", encoding="utf-8")
+    assert any("disagreements.jsonl:1:" in p for p in check(repo))
 
 
 def test_main_check_exit_codes(

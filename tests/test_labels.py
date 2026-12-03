@@ -1,17 +1,27 @@
-"""The label files in `data/labels/` (plan P3-D10b) and how two sets of labels are compared."""
+"""The label files in `data/labels/` (plan P3-D10b), how two sets of labels are compared, and the
+re-check log (plan P3-D10c and P3-D12)."""
 
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
+from evals import labels
 from evals.dataset import GoldLabels
 from evals.labels import (
     COMPARED,
     HEADER,
+    Disagreement,
     LabelRow,
     LabelsError,
     differences,
+    flag,
+    main,
+    read_disagreements,
     read_labels,
+    read_rounds,
+    recheck_problems,
+    write_disagreements,
     write_labels,
 )
 from router.schema import Language, Team, Urgency
@@ -179,3 +189,220 @@ def test_differences(changes: dict[str, object], expected: list[str]) -> None:
     other = BASE.model_copy(update=changes)
     assert differences(BASE, other) == expected
     assert differences(other, BASE) == expected
+
+
+# The re-check log (plan Task 7, P3-D12).
+
+LABELLER = {
+    "LDG-0001": _row("LDG-0001", ["a"]),
+    "LDG-0002": _row("LDG-0002", ["a", "b"], team=Team.BILLING),
+    "LDG-0003": _row("LDG-0003", ["a"], urgency=Urgency.P2),
+}
+ROUND_1 = {
+    "LDG-0001": _row("LDG-0001", ["other words"]),  # agrees: wording is never compared
+    "LDG-0002": _row("LDG-0002", ["a"], team=Team.REFUNDS),
+    "LDG-0003": _row("LDG-0003", ["a"], urgency=Urgency.P1, escalate_to_human=True),
+}
+ROUND_2 = {"LDG-0002": ROUND_1["LDG-0002"]}  # LDG-0002 rewritten after round 1, labelled again
+
+
+def test_flag() -> None:
+    entries = flag(LABELLER, ROUND_1, 1)
+    assert [e.id for e in entries] == ["LDG-0002", "LDG-0003"]
+    second, third = entries
+    assert second == Disagreement(
+        id="LDG-0002",
+        round=1,
+        differs=["team", "issue_count"],
+        labeller=LABELLER["LDG-0002"].labels,
+        second_pass=ROUND_1["LDG-0002"].labels,
+        decision="",
+        reason="",
+    )
+    assert third.differs == ["urgency", "escalate_to_human"]
+
+
+def test_disagreement_rejects_unknown_fields_and_values() -> None:
+    entry = flag(LABELLER, ROUND_1, 1)[0].model_dump()
+    for change in ({"extra": 1}, {"decision": "dropped"}, {"round": 0}):
+        with pytest.raises(ValidationError):
+            Disagreement.model_validate(entry | change)
+
+
+def test_disagreements_round_trip(tmp_path: Path) -> None:
+    path = tmp_path / "disagreements.jsonl"
+    assert read_disagreements(path) == []
+    entries = [
+        e.model_copy(update={"decision": "kept", "reason": f"{URDU_NOTE}, the guide says so"})
+        for e in flag(LABELLER, ROUND_1, 1)
+    ]
+    write_disagreements(path, entries)
+    data = path.read_bytes()
+    assert b"\r" not in data
+    assert URDU_NOTE.encode() in data  # written as text, not \u escapes
+    assert len(data.splitlines()) == 2
+    assert read_disagreements(path) == entries
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["{not json}\n", '{"id": "LDG-0001"}\n', "\n"],
+    ids=["not JSON", "missing fields", "blank line"],
+)
+def test_a_bad_log_line_is_named(tmp_path: Path, text: str) -> None:
+    path = tmp_path / "disagreements.jsonl"
+    good = flag(LABELLER, ROUND_1, 1)[0].model_dump_json() + "\n"
+    path.write_text(good + text, encoding="utf-8")
+    with pytest.raises(LabelsError, match=r"disagreements\.jsonl:2: "):
+        read_disagreements(path)
+
+
+def test_read_rounds(tmp_path: Path) -> None:
+    assert read_rounds(tmp_path) == {}
+    write_labels(tmp_path / "second-pass-r1.csv", ROUND_1.values())
+    write_labels(tmp_path / "second-pass-r12.csv", [ROUND_1["LDG-0002"]])
+    write_labels(tmp_path / "labeller.csv", LABELLER.values())
+    write_labels(tmp_path / "second-pass-r1-old.csv", LABELLER.values())
+    rounds = read_rounds(tmp_path)
+    assert sorted(rounds) == [1, 12]
+    assert rounds[1] == dict(sorted(ROUND_1.items()))
+    assert list(rounds[12]) == ["LDG-0002"]
+
+
+def _decided(decision: str, reason: str = "re-read; the guide gives it") -> list[Disagreement]:
+    return [
+        e.model_copy(update={"decision": decision, "reason": reason})
+        for e in flag(LABELLER, ROUND_1, 1)
+    ]
+
+
+def _changed_labeller() -> dict[str, LabelRow]:
+    """The labeller took the second pass's labels on both flagged tickets."""
+    return LABELLER | {"LDG-0002": ROUND_1["LDG-0002"], "LDG-0003": ROUND_1["LDG-0003"]}
+
+
+def _with(entries: list[Disagreement], index: int, **update: object) -> list[Disagreement]:
+    entries = list(entries)
+    entries[index] = entries[index].model_copy(update=update)
+    return entries
+
+
+@pytest.mark.parametrize(
+    ("labeller", "rounds", "log", "problem"),
+    [
+        (LABELLER, {1: ROUND_1}, _decided("kept"), None),
+        (_changed_labeller(), {1: ROUND_1}, _decided("changed"), None),
+        (LABELLER, {1: ROUND_1}, flag(LABELLER, ROUND_1, 1), "LDG-0002: round 1: no decision"),
+        (LABELLER, {1: ROUND_1}, _decided("kept", reason=" "), "LDG-0002: round 1: no reason"),
+        (
+            LABELLER,
+            {1: ROUND_1},
+            _with(_decided("kept"), 0, differs=["team"]),
+            "LDG-0002: round 1: differs",
+        ),
+        (
+            LABELLER,
+            {1: ROUND_1},
+            _with(_decided("kept"), 0, second_pass=LABELLER["LDG-0002"].labels),
+            "LDG-0002: round 1: the second pass's labels",
+        ),
+        (LABELLER, {1: ROUND_1}, _decided("kept")[1:], "LDG-0002: round 1: differs from"),
+        (LABELLER, {1: ROUND_1, 2: ROUND_2}, _decided("kept"), "LDG-0002: round 2: differs from"),
+        (
+            _changed_labeller(),
+            {1: ROUND_1},
+            _decided("kept"),
+            "LDG-0002: round 1: kept, but the labels",
+        ),
+        (LABELLER, {1: ROUND_1}, _decided("changed"), "LDG-0002: round 1: changed, but the labels"),
+        (
+            LABELLER,
+            {1: ROUND_1},
+            _with(_decided("kept"), 0, decision="rewritten"),
+            "LDG-0002: round 1: rewritten",
+        ),
+        (
+            LABELLER | {"LDG-0002": ROUND_1["LDG-0002"]},
+            {1: ROUND_1, 2: ROUND_2},
+            _with(_decided("kept"), 0, decision="rewritten"),
+            None,
+        ),
+        (
+            LABELLER,
+            {1: ROUND_1},
+            _decided("kept") + _decided("kept")[:1],
+            "LDG-0002: round 1: logged twice",
+        ),
+        (LABELLER, {1: ROUND_1}, _with(_decided("kept"), 0, round=3), "LDG-0002: round 3: no"),
+        (
+            LABELLER,
+            {1: ROUND_1},
+            [*_decided("kept"), _decided("kept")[0].model_copy(update={"id": "LDG-0009"})],
+            "LDG-0009: round 1: no",
+        ),
+    ],
+    ids=[
+        "kept, valid",
+        "changed, valid",
+        "undecided",
+        "empty reason",
+        "differs not matching the snapshots",
+        "snapshot not matching the round file",
+        "a difference with no entry",
+        "a difference with no entry for the latest round",
+        "kept but changed since",
+        "changed but unchanged",
+        "rewritten with no later round",
+        "rewritten, then agreed in a later round",
+        "an entry logged twice",
+        "an entry for a round that does not exist",
+        "an entry for a ticket the round does not hold",
+    ],
+)
+def test_recheck_problems(
+    labeller: dict[str, LabelRow],
+    rounds: dict[int, dict[str, LabelRow]],
+    log: list[Disagreement],
+    problem: str | None,
+) -> None:
+    problems = recheck_problems(labeller, rounds, log)
+    if problem is None:
+        assert problems == []
+    else:
+        assert any(p.startswith(problem) for p in problems), problems
+
+
+def _labels_repo(tmp_path: Path) -> Path:
+    (tmp_path / labels.LABELS_DIR).mkdir(parents=True)
+    write_labels(tmp_path / labels.LABELLER, LABELLER.values())
+    write_labels(tmp_path / labels.LABELS_DIR / "second-pass-r1.csv", ROUND_1.values())
+    return tmp_path
+
+
+def test_main_flag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(labels, "REPO", _labels_repo(tmp_path))
+    assert main(["flag", "--round", "1"]) == 0
+    assert "flagged 2 of 3 tickets" in capsys.readouterr().out
+    assert read_disagreements(tmp_path / labels.LOG) == flag(LABELLER, ROUND_1, 1)
+
+
+def test_flag_refuses_a_round_twice(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(labels, "REPO", _labels_repo(tmp_path))
+    assert main(["flag", "--round", "1"]) == 0
+    before = (tmp_path / labels.LOG).read_bytes()
+    assert main(["flag", "--round", "1"]) == 1
+    assert "round 1 is already logged" in capsys.readouterr().err
+    assert (tmp_path / labels.LOG).read_bytes() == before
+
+
+def test_flag_needs_the_round_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(labels, "REPO", _labels_repo(tmp_path))
+    assert main(["flag", "--round", "2"]) == 1
+    assert "second-pass-r2.csv" in capsys.readouterr().err
+    assert not (tmp_path / labels.LOG).exists()
