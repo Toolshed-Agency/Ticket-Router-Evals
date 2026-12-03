@@ -8,6 +8,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
     "pydantic>=2.14.3,<3",
+    "requests==2.34.2",
 ]
 
 [build-system]
@@ -33,6 +34,7 @@ dev = [
     "pytest==9.2.0",
     "pytest-randomly==5.1.0",
     "ruff==0.17.5",
+    "types-requests==2.33.0.20261030",
     "zizmor==1.32.0",
 ]
 probes = [
@@ -75,7 +77,9 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "-ra --strict-markers --strict-config"
+# Live calls to a provider never run by default or in CI: `uv run --env-file .env pytest -m live`.
+addopts = "-ra --strict-markers --strict-config -m \"not live\""
+markers = ["live: calls a real provider with a key from the environment"]
 xfail_strict = true
 
 [tool.coverage.run]
