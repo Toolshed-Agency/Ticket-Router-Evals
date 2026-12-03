@@ -2,7 +2,7 @@
 computed by bisection on the binomial tails and matching R's `binom.test`."""
 
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from harness.stats import clopper_pearson, percentile
@@ -76,6 +76,8 @@ counts = st.integers(min_value=1, max_value=300).flatmap(
 )
 
 
+# Each example sums up to 600 binomial terms per bisection step; coverage tracing slows it.
+@settings(deadline=None)
 @given(counts)
 def test_interval_contains_the_proportion(kn: tuple[int, int]) -> None:
     k, n = kn
@@ -83,6 +85,8 @@ def test_interval_contains_the_proportion(kn: tuple[int, int]) -> None:
     assert 0.0 <= low <= k / n <= high <= 1.0
 
 
+# Each example sums up to 600 binomial terms per bisection step; coverage tracing slows it.
+@settings(deadline=None)
 @given(counts)
 def test_interval_narrows_with_more_data(kn: tuple[int, int]) -> None:
     k, n = kn
