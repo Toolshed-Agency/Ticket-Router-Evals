@@ -7,12 +7,17 @@ anything else is a router bug, never a model answer.
 
 import time
 from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from pydantic import JsonValue
 
 from harness.contracts import InvalidOutput, Router
 from harness.model import CallRecord, recording, repeat_number
+
+if TYPE_CHECKING:  # the tracing extra is optional
+    from harness.tracing import Tracer
 
 type Answer = tuple[dict[str, JsonValue] | None, str | None]
 
@@ -63,23 +68,28 @@ def run[T, O](
     dump: Callable[[O], dict[str, JsonValue]],
     progress: Callable[[str], None] = _quiet,
     clock: Callable[[], float] = time.perf_counter,
+    tracer: Tracer | None = None,
 ) -> list[Outcome]:
     if repeat < 1:
         raise ValueError(f"repeat must be 1 or more, not {repeat}")
     outcomes: list[Outcome] = []
     for ticket_id, ticket in tickets:
         progress(ticket_id)
-        with recording() as calls:
-            started = clock()
-            output, raw_text = _answer(router, ticket, dump)
-            wall_ms = (clock() - started) * 1000
-        repeats: list[Answer] = []
-        for n in range(2, repeat + 1):
-            token = repeat_number.set(n)
-            try:
-                repeats.append(_answer(router, ticket, dump))
-            finally:
-                repeat_number.reset(token)
+        span: AbstractContextManager[None] = (
+            nullcontext() if tracer is None else tracer.ticket(ticket_id)
+        )
+        with span:
+            with recording() as calls:
+                started = clock()
+                output, raw_text = _answer(router, ticket, dump)
+                wall_ms = (clock() - started) * 1000
+            repeats: list[Answer] = []
+            for n in range(2, repeat + 1):
+                token = repeat_number.set(n)
+                try:
+                    repeats.append(_answer(router, ticket, dump))
+                finally:
+                    repeat_number.reset(token)
         recorded = bool(calls)
         outcomes.append(
             Outcome(

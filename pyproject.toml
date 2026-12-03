@@ -11,6 +11,14 @@ dependencies = [
     "requests==2.34.2",
 ]
 
+[project.optional-dependencies]
+# Optional tracing to Langfuse's OpenTelemetry endpoint (plan P4-D2): `uv sync` installs it for
+# development; a user who wants traces installs `ticket-router-evals[tracing]`.
+tracing = [
+    "opentelemetry-exporter-otlp-proto-http==1.45.2",
+    "opentelemetry-sdk==1.45.2",
+]
+
 [project.scripts]
 ticket-evals = "evals.cli:main"
 
@@ -37,6 +45,7 @@ dev = [
     "pytest==9.2.0",
     "pytest-randomly==5.1.0",
     "ruff==0.17.5",
+    "ticket-router-evals[tracing]",
     "types-requests==2.33.0.20261030",
     "zizmor==1.32.0",
 ]

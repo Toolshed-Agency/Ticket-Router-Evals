@@ -9,6 +9,7 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from pydantic import JsonValue
 
@@ -16,6 +17,9 @@ from harness.cache import CacheEntry, ResponseCache, cache_key
 from harness.messages import Adapter, ModelRequest, Reply
 from harness.results import PriceEntry
 from harness.transport import Transport, TransportError
+
+if TYPE_CHECKING:  # the tracing extra is optional
+    from harness.tracing import Tracer
 
 TIMEOUT_S = 120.0
 MAX_ATTEMPTS = 8
@@ -86,6 +90,7 @@ class ModelClient:
         sleep: Callable[[float], None] = time.sleep,
         rng: Callable[[], float] = random.random,
         clock: Callable[[], float] = time.perf_counter,
+        tracer: Tracer | None = None,
     ) -> None:
         if (price.provider, price.model) != (adapter.provider, model):
             raise ValueError(
@@ -102,6 +107,7 @@ class ModelClient:
         self._sleep = sleep
         self._rng = rng
         self._clock = clock
+        self._tracer = tracer
         self._settings: dict[str, dict[str, JsonValue]] = {}
         self._spent = 0.0
         self._largest = 0.0
@@ -150,21 +156,19 @@ class ModelClient:
         if not cached:
             self._spent += cost
             self._largest = max(self._largest, cost)
+        record = CallRecord(
+            purpose=request.purpose,
+            cached=cached,
+            latency_ms=entry.latency_ms,
+            wall_ms=(self._clock() - started) * 1000,
+            input_tokens=reply.input_tokens,
+            output_tokens=reply.output_tokens,
+            cost_usd=cost,
+        )
         calls = _records.get()
         if calls is not None:
-            wall_ms = (self._clock() - started) * 1000
-            calls.append(
-                CallRecord(
-                    purpose=request.purpose,
-                    cached=cached,
-                    latency_ms=entry.latency_ms,
-                    wall_ms=wall_ms,
-                    input_tokens=reply.input_tokens,
-                    output_tokens=reply.output_tokens,
-                    cost_usd=cost,
-                )
-            )
-        return ModelResponse(
+            calls.append(record)
+        response = ModelResponse(
             text=reply.text,
             input_tokens=reply.input_tokens,
             output_tokens=reply.output_tokens,
@@ -173,6 +177,9 @@ class ModelClient:
             latency_ms=entry.latency_ms,
             cached=cached,
         )
+        if self._tracer is not None:
+            self._tracer.call(record, request, response, provider=self.provider, model=self.model)
+        return response
 
     def _call(self, url: str, headers: dict[str, str], body: bytes) -> CacheEntry:
         # P4-D14: stop before a call that could take the spend past the limit.

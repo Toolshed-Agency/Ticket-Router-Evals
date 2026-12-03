@@ -12,11 +12,12 @@ import io
 import os
 import re
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final, cast
+from typing import TYPE_CHECKING, Final, cast
 
 from evals.dataset import DatasetError, load_tickets, read_dataset_version
 from evals.freeze import DEV, TEST, VERSION, check_lock
@@ -31,6 +32,9 @@ from harness.providers.gemini import GeminiAdapter
 from harness.results import ResultsFile, read_results, write_results
 from harness.runner import run
 from harness.transport import RequestsTransport, Transport
+
+if TYPE_CHECKING:  # the tracing extra is optional
+    from harness.tracing import Tracer
 from router.schema import RouterOutput
 
 # P4-D12: built-in router names, filled in by phase 5 (`v1`, `v2`, `v3`).
@@ -38,6 +42,7 @@ BUILTIN_ROUTERS: Final[dict[str, str]] = {}
 # Each provider's adapter and the environment variable holding its key.
 PROVIDERS: Final = {"gemini": (GeminiAdapter, "GEMINI_API_KEY")}
 RESULTS_DIR: Final = Path("results")
+LANGFUSE: Final = ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL")
 _SHA256: Final = re.compile(r"[0-9a-f]{64}")
 
 
@@ -127,6 +132,23 @@ def _ci_run_url(env: Mapping[str, str]) -> str | None:
     return f"{server}/{repository}/actions/runs/{run_id}"
 
 
+@contextmanager
+def _tracing(env: Mapping[str, str]) -> Generator[Tracer | None]:
+    """Tracing (P4-D2), imported only when a Langfuse variable is set; closed however the run
+    ends, so an incomplete run's spans are sent too."""
+    if not any(env.get(name) for name in LANGFUSE):
+        yield None
+        return
+    from harness.tracing import tracer_from_env
+
+    tracer = tracer_from_env(env, _say)
+    try:
+        yield tracer
+    finally:
+        if tracer is not None:
+            tracer.close()
+
+
 def _summary(results: ResultsFile) -> str:
     lines = ["| metric | value | n |", "|---|---|---|"]
     for a in results.aggregates:
@@ -156,46 +178,49 @@ def _run(args: argparse.Namespace, root: Path) -> int:
         kept = sorted(population.records)[: args.limit]
         population = replace(population, records={i: population.records[i] for i in kept})
     adapter: Adapter = adapter_class()
-    client = ModelClient(
-        model=args.model,
-        price=price,
-        adapter=adapter,
-        transport=make_transport(),
-        cache=ResponseCache(root / CACHE_DIR),
-        api_key=key,
-        max_cost_usd=args.max_cost,
-    )
-    router = _build_router(args.router, client, args.switch)
-    url = _ci_run_url(os.environ)
-    tickets = [(i, population.records[i].to_ticket()) for i in sorted(population.records)]
-    outcomes = run(
-        router,  # type: ignore[arg-type]  # checked by its behaviour: predict(Ticket) -> RouterOutput
-        tickets,
-        repeat=args.repeat,
-        dump=lambda output: cast(RouterOutput, output).model_dump(mode="json"),
-        progress=_say,
-    )
-    results = assemble(
-        population,
-        outcomes,
-        router_name=cast(str, getattr(router, "name")),  # noqa: B009
-        switches_off=args.switch,
-        prompt_sha256=getattr(router, "prompt_sha256", None),
-        client=client,
-        git=git,
-        source="ci" if url else "local",
-        ci_run_url=url,
-        repeat=args.repeat,
-        created_at=now(),
-    )
-    if args.limit is not None:
-        print(_summary(results))
+    with _tracing(os.environ) as tracer:
+        client = ModelClient(
+            model=args.model,
+            price=price,
+            adapter=adapter,
+            transport=make_transport(),
+            cache=ResponseCache(root / CACHE_DIR),
+            api_key=key,
+            max_cost_usd=args.max_cost,
+            tracer=tracer,
+        )
+        router = _build_router(args.router, client, args.switch)
+        url = _ci_run_url(os.environ)
+        tickets = [(i, population.records[i].to_ticket()) for i in sorted(population.records)]
+        outcomes = run(
+            router,  # type: ignore[arg-type]  # checked by its behaviour: predict(Ticket) -> RouterOutput
+            tickets,
+            repeat=args.repeat,
+            dump=lambda output: cast(RouterOutput, output).model_dump(mode="json"),
+            progress=_say,
+            tracer=tracer,
+        )
+        results = assemble(
+            population,
+            outcomes,
+            router_name=cast(str, getattr(router, "name")),  # noqa: B009
+            switches_off=args.switch,
+            prompt_sha256=getattr(router, "prompt_sha256", None),
+            client=client,
+            git=git,
+            source="ci" if url else "local",
+            ci_run_url=url,
+            repeat=args.repeat,
+            created_at=now(),
+        )
+        if args.limit is not None:
+            print(_summary(results))
+            return 0
+        path = root / RESULTS_DIR / f"{results.run_id}.json"
+        path.parent.mkdir(exist_ok=True)
+        write_results(path, results)
+        print(path.relative_to(root).as_posix())
         return 0
-    path = root / RESULTS_DIR / f"{results.run_id}.json"
-    path.parent.mkdir(exist_ok=True)
-    write_results(path, results)
-    print(path.relative_to(root).as_posix())
-    return 0
 
 
 def _validate(args: argparse.Namespace, root: Path) -> int:
