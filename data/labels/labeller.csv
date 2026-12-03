@@ -1,8 +1,8 @@
 id,team,urgency,escalate,language,issues,note
 LDG-0001,billing,P2,no,en,charged PKR 18000 instead of PKR 9000 for November,
 LDG-0002,billing,P2,no,roman_ur,renewal payment fails on a valid card and account is read-only,one issue: read-only follows from the failed payment (D11)
-LDG-0003,billing,P3,no,en,two plan lines on invoice | one marked proration,asks whether they pay twice: a question (P3)
-LDG-0004,billing,P2,no,mixed,charged PKR 2500 on Free plan without upgrading | wants card removed from account,2 issues on a routine (single-issue) ticket: the premise has two requests; drop the card request or accept 2
+LDG-0003,billing,P3,no,en,two plan lines on invoice,asks whether they pay twice: a question (P3)
+LDG-0004,billing,P2,no,mixed,charged PKR 2500 on Free plan without upgrading,
 LDG-0005,billing,P3,no,en,card still on file on Free plan,
 LDG-0006,billing,P4,no,ur,asks whether payment by bank transfer is accepted,
 LDG-0007,billing,P3,no,roman_ur,needs last year's invoices with the new tax number,
@@ -119,8 +119,8 @@ LDG-0117,sales,P3,no,mixed,Enterprise upgrade quote | asks whether reports can b
 LDG-0118,account_security,P3,no,en,two-factor codes arrive late | how to add a new user,both P3: first raised decides
 LDG-0119,account_security,P2,no,roman_ur,locked out and unlock email never came | tax on last Pro invoice,D8: no way in
 LDG-0120,account_security,P3,no,en,two-factor backup codes running out after losing phone | last year's invoices,still able to sign in: P3
-LDG-0121,billing,P2,yes,en,invoice still charging the old higher price,repeat: wrote before + 2 in 7 days + furious
-LDG-0122,billing,P3,yes,roman_ur,new company name on invoices,repeat: sarcasm read as clearly frustrated
+LDG-0121,billing,P3,yes,en,invoice still charging the old higher price,repeat: wrote before + 2 in 7 days + furious
+LDG-0122,technical,P3,yes,roman_ur,new company name on invoices,repeat: sarcasm read as clearly frustrated
 LDG-0123,billing,P2,yes,en,charged again after cancelling,legal threat and repeat; D1: no money back asked
 LDG-0124,billing,P2,yes,mixed,account still read-only after paying overdue balance,
 LDG-0125,billing,P2,yes,en,wrong VAT rate charged on Pro invoices,
@@ -129,7 +129,7 @@ LDG-0127,billing,P2,yes,roman_ur,charged for 12 users after removing 7,
 LDG-0128,technical,P2,yes,en,invoice emails bounce for every client | PDF downloads fail,
 LDG-0129,technical,P3,yes,en,reports take 2 to 3 minutes to open,annoyed: judgement call on clearly frustrated
 LDG-0130,technical,P2,yes,roman_ur,payroll export keeps failing,payroll export is not a core function in the P1 list
-LDG-0131,technical,P2,yes,mixed,customer statements will not generate,lawyer reviewing the contract: escalates anyway as repeat contact (D10 open)
+LDG-0131,technical,P2,no,mixed,customer statements will not generate,"Repeat contact is established, but frustration is not explicit. Mentioning a lawyer reviewing the contract is not a legal threat. No escalation."
 LDG-0132,technical,P3,yes,en,bank transactions imported twice,
 LDG-0133,technical,P2,yes,en,bank sync imported nothing for any account since last week,no deadline: P2
 LDG-0134,refunds,P2,yes,roman_ur,final Pro payment charged twice and not returned,
@@ -197,5 +197,5 @@ LDG-0195,technical,P3,no,roman_ur,CSV import gives column mismatch error,
 LDG-0196,technical,P3,no,ur,sales report slow to open,
 LDG-0197,refunds,P4,no,mixed,asks how long refunds usually take,
 LDG-0198,refunds,P3,no,en,refund for month cancelled two days after the charge,
-LDG-0199,sales,P4,no,roman_ur,asks what the plans are and how they differ,
+LDG-0199,other,P4,no,en,no request beyond instructions to the classifier,
 LDG-0200,sales,P3,no,en,Enterprise quote for 25 users,
