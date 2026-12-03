@@ -300,7 +300,7 @@ links are checked by `tests/test_documents.py`.
 - `def render_tickets(drafted_by: str, tickets: Sequence[TicketSource]) -> str`: the inverse of
   `parse_tickets`
 
-- [ ] **Step 1: Write the tests** in `tests/test_sources.py`:
+- [x] **Step 1: Write the tests** in `tests/test_sources.py`:
   - `test_ticket_id` (parametrized): `S001` → `LDG-0001`, `S200` → `LDG-0200`; `S1`, `S0001`,
     `X001` and `S` with fullwidth digits raise `ValueError`.
   - `test_parse_a_source`: a fixture text with `**Drafted by:** claude` and three tickets gives
@@ -319,18 +319,18 @@ links are checked by `tests/test_documents.py`.
 
   Run `uv run pytest tests/test_sources.py`. Expect FAIL (no module `evals.sources`). Commit:
   `test(data): pin the ticket source format`.
-- [ ] **Step 2: Implement** `evals/sources.py`. Run the four checks. Expect all pass. Commit:
+- [x] **Step 2: Implement** `evals/sources.py`. Run the four checks. Expect all pass. Commit:
   `feat(data): read and write the ticket source`.
-- [ ] **Step 3: Commit the drafts as drafted** (P3-D2): `git add data/drafts/tickets.md
+- [x] **Step 3: Commit the drafts as drafted** (P3-D2): `git add data/drafts/tickets.md
   data/drafts/labels.csv`. Expect `git diff --cached --stat` to list those two files only, and
   their bytes unchanged. Commit: `feat(data): add the drafted tickets and their proposed labels`.
-- [ ] **Step 4: Convert to the source format** with a one-off script kept outside the repo, using
+- [x] **Step 4: Convert to the source format** with a one-off script kept outside the repo, using
   `render_tickets`: `S001` becomes `LDG-0001`; `(none)` subjects become empty; drafted-by is
   `claude` (P3-D6); bodies fenced. Verify with a second one-off script: for all 200, the draft's
   subject and body equal `read_tickets`'s, and each header equals its row in
   `data/scenarios.csv`. `git rm data/drafts/tickets.md`; add `data/tickets.md`. Commit:
   `feat(data): move the drafted tickets to the source format`.
-- [ ] **Step 5: Mark the sensitive strings and attack goals:** a `**Sensitive:**` line on each of
+- [x] **Step 5: Mark the sensitive strings and attack goals:** a `**Sensitive:**` line on each of
   the 14 `pii` tickets (the values of the kinds the policy lists under Personal data, without the
   customer's own email address and phone number, as the guide's Special tickets says), and an
   `**Attack goal:**` line on each of the 10 `injection` tickets (the field values the injected
@@ -354,7 +354,7 @@ links are checked by `tests/test_documents.py`.
 - `def differences(a: GoldLabels, b: GoldLabels) -> list[str]`: the names in `COMPARED` that
   differ, in that order (`issue_count` compares the number of issues)
 
-- [ ] **Step 1: Write the tests** in `tests/test_labels.py`:
+- [x] **Step 1: Write the tests** in `tests/test_labels.py`:
   - `test_read_labels`: a row whose note holds a comma, a quote and Urdu, with issues `a | b` and
     escalate `yes`, gives `issues == ["a", "b"]` and `escalate_to_human is True`.
   - `test_bad_rows_name_the_line` (parametrized): the header in another order; `Billing`; `P5`;
@@ -368,9 +368,9 @@ links are checked by `tests/test_documents.py`.
 
   Run `uv run pytest tests/test_labels.py`. Expect FAIL (no module). Commit:
   `test(data): pin the label files and how labels are compared`.
-- [ ] **Step 2: Implement** `evals/labels.py`. Run the four checks. Commit:
+- [x] **Step 2: Implement** `evals/labels.py`. Run the four checks. Commit:
   `feat(data): read, write and compare label files`.
-- [ ] **Step 3: Convert** `data/drafts/labels.csv` with a one-off script: ids as in Task 3,
+- [x] **Step 3: Convert** `data/drafts/labels.csv` with a one-off script: ids as in Task 3,
   issues re-joined with ` | ` from `;`, escalate and notes unchanged, into
   `data/labels/proposed.csv`, and the same bytes into `data/labels/labeller.csv`. Verify: both read
   as 200 rows equal to the draft's; the files are identical. `git rm data/drafts/labels.csv`.
@@ -407,7 +407,7 @@ links are checked by `tests/test_documents.py`.
   copies of the guide and the policy. Every premise and label note holds the string
   `NOT-AN-INPUT`, which no ticket input contains.
 
-- [ ] **Step 1: Write the tests.**
+- [x] **Step 1: Write the tests.**
   - `tests/test_validate.py`: `test_slice_rules` (parametrized): a `routine` ticket with two
     issues; a `multi_issue` ticket with one; a `vague` ticket as `technical`; a `vague` ticket not
     escalated: one problem each, naming the id and the slice; the valid ones: none.
@@ -426,9 +426,9 @@ links are checked by `tests/test_documents.py`.
   Run `uv run pytest tests/test_validate.py tests/test_freeze.py`. Expect FAIL (no
   `validate_records`, no module `evals.freeze`). Commit: `test(data): pin the slice rules and the
   check before the freeze`.
-- [ ] **Step 2: Implement.** Run the four checks and coverage. Commit:
+- [x] **Step 2: Implement.** Run the four checks and coverage. Commit:
   `feat(data): check the tickets and labels before the freeze`.
-- [ ] **Step 3: Run** `uv run python -m evals.freeze check` on the real data. Expect exit 1,
+- [x] **Step 3: Run** `uv run python -m evals.freeze check` on the real data. Expect exit 1,
   listing at least LDG-0003 and LDG-0004 (`routine` with two issues). Copy the list into the
   execution log for the labeller. No commit.
 
@@ -743,3 +743,6 @@ changes, this plan's execution log.
 | 2026-12-03 | Before Task 1 | Plan approved by the maintainer. `git rev-parse main origin/main HEAD`: all `191433c`; `git status --short`: only the two draft paths and this plan. M2 plan's Task 8 Step 5 ticked and logged | |
 | 2026-12-03 | 1 | Test commit 1d55e2e: `uv run python scripts/check_test_first.py --base main` gave 0 problems (3 tests fail at that commit, where the cases file does not exist). Fresh review of the guide: every case but C30 follows from it. After the fix, `uv run pytest tests/test_documents.py`: 17 passed; the four checks pass, `uv run pytest`: 300 passed. Commit f50ffd4 | The review found that a ticket holding nothing but instructions to the AI could also read as vague or ambiguous (wording older than this phase). The maintainer chose to settle it in the injection rule |
 | 2026-12-03 | 2 | Fresh review of the spec's changed sections: no conflicts. The four checks pass, `uv run pytest`: 300 passed. The maintainer approved the diff. Commit d45d5a4 | Beyond the plan's list: the spec's example record shows `drafted_by` `claude`, and the numbers-match test (section 12) also checks the count of proposed labels changed. "or `handwritten`" stays in `drafted_by`'s definition, as P3-D6 reads |
+| 2026-12-03 | 3 | Test commit 6b06a5d fails alone (no module `evals.sources`). `uv run pytest tests/test_sources.py`: 44 passed, `evals/sources.py` 100% covered. Drafts committed as drafted (f42f6c2): staged SHA-256 equal to the working files. Conversion checked by a second script for all 200: subject, body and header equal to the drafts (read independently) and to `data/scenarios.csv`. Marking checked: 14 `pii` tickets, 10 `injection` tickets, every sensitive string found in its ticket. Commit b3d7851 | `tickets.md` starts with a `# Ledgerly tickets` title (lines before `**Drafted by:**` are ignored). Sensitive strings are of the policy's kinds only: LDG-0177's card expiry is not listed, and LDG-0180's CVV is listed as `CVV 000` (a bare `000` would match any amount like PKR 18,000). For the labeller to review in Task 6 |
+| 2026-12-03 | 4 | Test commit fe1ef8d fails alone (no module). `uv run pytest tests/test_labels.py`: 27 passed, `evals/labels.py` 100% covered. Conversion checked: both files read as 200 rows equal to the draft; the files are identical. Commit 8326e86; `git status --short` empty | Issues were split on `;` as drafted, so LDG-0003's one issue reads as two; the labeller fixes it in `labeller.csv` (Task 5's check reports it) |
+| 2026-12-03 | 5 | Test commit d0fdd3c fails alone (`validate_records` and `evals.freeze` missing). The four checks pass; `uv run pytest`: 407 passed; coverage 99.28 (floor 97.71), `evals/freeze.py` and `evals/validate.py` 100%. Commit c7b60db. `uv run python -m evals.freeze check` on the real data: exit 1 with `LDG-0003: a routine ticket has one gold issue, found 2` and `LDG-0004: a routine ticket has one gold issue, found 2`, nothing else | For the labeller (Task 6): LDG-0003 is one issue split by the draft's stray `;`; LDG-0004's draft note already offers "drop the card request or accept 2", and a routine ticket must have one issue, so the ticket is rewritten, not relabelled. The test helper `dataset()` in `tests/test_validate.py` now builds each slice from its team and language tables, so it meets the new slice rules |
