@@ -142,6 +142,10 @@
           "title": "Git Commit",
           "type": "string"
         },
+        "git_dirty": {
+          "title": "Git Dirty",
+          "type": "boolean"
+        },
         "judge_model": {
           "anyOf": [
             {
@@ -229,6 +233,7 @@
       },
       "required": [
         "git_commit",
+        "git_dirty",
         "dataset_version",
         "dataset_sha256",
         "split",
