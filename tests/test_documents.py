@@ -21,6 +21,7 @@ from tests.test_scenarios import PII_KINDS
 POLICY = REPO_ROOT / "context" / "policies.md"
 GUIDE = REPO_ROOT / "docs" / "labeling-guide.md"
 RUBRIC = REPO_ROOT / "evals" / "rubric.md"
+CASES = REPO_ROOT / "docs" / "labeling-cases.md"
 SPEC = REPO_ROOT / "docs" / "engineering" / "specs" / "2026-11-17-ticket-router-evals-design.md"
 
 # A number in figures, with a range and the word after it: "7 days", "5 to 10 business days",
@@ -120,6 +121,46 @@ def pass_examples() -> dict[str, list[str]]:
     return examples
 
 
+def cases() -> dict[str, tuple[str, tuple[str, ...]]]:
+    """Each boundary case by its heading: its body, on one line, and its five labels."""
+    parts = re.split(r"(?m)^(### .+)$", read(CASES))
+    found = {}
+    for heading, text in zip(parts[1::2], parts[2::2], strict=True):
+        body = re.search(r"(?ms)^```text\n(.*?)^```", text)
+        assert body is not None, f"no body: {heading}"
+        rows = table(text)
+        assert len(rows) == 2, f"expected the ticket's table and the labels' table: {heading}"
+        found[heading] = (flat(body.group(1)), rows[1])
+    return found
+
+
+def worked_example(row: tuple[str, ...]) -> tuple[str, tuple[str, ...]]:
+    """A row of the guide's worked examples: the ticket, on one line, and its five labels. The
+    ticket cell's context ("UAE customer: ", " (nothing else)") and outer quotes are removed."""
+    ticket = row[0].removeprefix("UAE customer: ").removesuffix(" (nothing else)")
+    assert ticket[:1] == ticket[-1:] == '"', f"not quoted: {row[0]}"
+    return flat(ticket[1:-1]), row[1:]
+
+
+def test_the_guides_worked_examples_match_the_cases() -> None:
+    found = cases()
+    examples = [worked_example(row) for row in table(section(read(GUIDE), "## Worked examples"))]
+    assert examples, "no worked examples found in the guide"
+    matched = []
+    for ticket, labels in examples:
+        same = [heading for heading, (body, _) in found.items() if body == ticket]
+        assert len(same) == 1, f"{len(same)} cases have this body: {ticket}"
+        assert found[same[0]][1] == labels, same[0]
+        matched.append(same[0])
+    assert sorted(matched) == sorted(h for h in found if h.endswith("(worked example)"))
+
+
+def test_the_cases_hold_no_open_decisions() -> None:
+    text = read(CASES)
+    assert [line for line in text.split("\n") if line.startswith("**Decision")] == []
+    assert "Draft for approval" not in text
+
+
 def test_the_guide_lists_the_contracts_values() -> None:
     given = {row[0]: row[1] for row in table(section(read(GUIDE), "## How to label"))}
     for label, enum in (("Team", Team), ("Urgency", Urgency), ("Language", Language)):
@@ -205,7 +246,7 @@ def test_a_rubric_pass_example_quotes_only_what_the_policy_gives() -> None:
     assert checked, "no numbers found in the rubric's pass examples"
 
 
-@pytest.mark.parametrize("document", [POLICY, GUIDE, RUBRIC, SPEC], ids=lambda p: p.name)
+@pytest.mark.parametrize("document", [POLICY, GUIDE, RUBRIC, SPEC, CASES], ids=lambda p: p.name)
 def test_every_link_resolves(document: Path) -> None:
     text = prose(read(document))
     targets = INLINE_LINK.findall(text) + REFERENCE_LINK.findall(text)
