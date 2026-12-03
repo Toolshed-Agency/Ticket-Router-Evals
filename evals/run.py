@@ -22,6 +22,7 @@ from harness.results import (
     FORMAT_VERSION,
     SPLITS,
     Aggregate,
+    PriceEntry,
     Provenance,
     Repeat,
     ResultsFile,
@@ -33,6 +34,9 @@ from harness.runner import Outcome
 from router.schema import RouterOutput
 
 FEWSHOT_IDS: Final = Path("router/prompts/fewshot_ids.txt")
+# P4-D20: a ticket's cost is summed over its calls, so float summation order can move the last
+# digits away from one product over the summed tokens.
+COST_TOLERANCE_USD: Final = 1e-12
 _SPLIT_FILES: Final = {"dev": DEV, "test": TEST}
 
 
@@ -270,6 +274,32 @@ def _population_differences(
     return differences
 
 
+def _cost(stored: TicketResult, price: PriceEntry) -> float | None:
+    if stored.input_tokens is None or stored.output_tokens is None:
+        return None
+    return (
+        stored.input_tokens * price.input_usd_per_million
+        + stored.output_tokens * price.output_usd_per_million
+    ) / 1_000_000
+
+
+def _cost_differences(results: ResultsFile) -> list[str]:
+    """Each ticket's `cost_usd` recomputed from its tokens and the run's price (P4-D20)."""
+    p = results.provenance
+    price = next((e for e in p.prices if (e.provider, e.model) == (p.provider, p.model)), None)
+    if price is None:
+        return [f"provenance.prices: no price for {p.provider}/{p.model}"]
+    differences: list[str] = []
+    for stored in results.tickets:
+        was, now = stored.cost_usd, _cost(stored, price)
+        same = (
+            now is None if was is None else now is not None and abs(was - now) <= COST_TOLERANCE_USD
+        )
+        if not same:
+            differences.append(f"{stored.ticket_id}: cost_usd stored {was}, recomputed {now}")
+    return differences
+
+
 def rescore(root: Path, results: ResultsFile) -> list[str]:
     """Every difference between the stored scores and aggregates and those recomputed from the
     ticket file today; empty when there is none. A changed ticket file, few-shot list or
@@ -293,6 +323,7 @@ def rescore(root: Path, results: ResultsFile) -> list[str]:
             was, now = getattr(stored, field), getattr(fresh, field)
             if was != now:
                 differences.append(f"{stored.ticket_id}: {field} stored {was}, recomputed {now}")
+    differences += _cost_differences(results)
     differences += _aggregate_differences(results.aggregates, aggregates(records, results.tickets))
     return differences
 

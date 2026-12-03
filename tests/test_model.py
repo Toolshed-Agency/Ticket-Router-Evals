@@ -184,7 +184,10 @@ def test_failures_are_never_cached(tmp_path: Path) -> None:
 
 def test_invalid_model_text_is_still_cached(tmp_path: Path) -> None:
     # Only successful responses are cached, the model's text even when it is not valid.
-    body = {"candidates": [{"content": {"parts": [{"text": "not json"}]}, "finishReason": "STOP"}]}
+    body = {
+        "candidates": [{"content": {"parts": [{"text": "not json"}]}, "finishReason": "STOP"}],
+        "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 2},
+    }
     client, _, _ = make(tmp_path, [HttpResponse(200, {}, json.dumps(body).encode())])
     client.generate(ask())
     again, _, _ = make(tmp_path, [])

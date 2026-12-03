@@ -56,8 +56,10 @@ class GeminiAdapter:
 
 
 def _reply(data: Any) -> Reply:
-    usage = data.get("usageMetadata", {})
-    input_tokens = int(usage.get("promptTokenCount", 0))
+    # No prompt count is an unreadable reply (KeyError, retried), never a silent $0 cost. The
+    # other two counts are left out when they are 0 (no text, or no thinking).
+    usage = data["usageMetadata"]
+    input_tokens = int(usage["promptTokenCount"])
     output_tokens = int(usage.get("candidatesTokenCount", 0)) + int(
         usage.get("thoughtsTokenCount", 0)
     )
