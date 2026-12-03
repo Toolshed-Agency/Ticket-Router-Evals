@@ -419,3 +419,13 @@ def test_worktree_is_removed_when_the_command_cannot_start(repo: Repo) -> None:
     with pytest.raises(FileNotFoundError):
         run_tests_at(repo.root, repo.head(), [], ["no-such-command-for-the-check"])
     assert len(repo.git("worktree", "list").splitlines()) == 1
+
+
+def test_the_test_run_writes_utf_8(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
+    # On Windows a child Python writing to a pipe or file uses the ANSI code page, so a path like
+    # tests/test_é.py reached the caller's output as cp1252 and broke pytest's capture. The
+    # variable is cleared first: a caller that already set it would hide the bug.
+    monkeypatch.delenv("PYTHONIOENCODING", raising=False)
+    probe = "import os, sys; sys.exit(0 if os.environ.get('PYTHONIOENCODING') == 'utf-8' else 3)"
+    result = run_tests_at(repo.root, repo.head(), [], [sys.executable, "-c", probe])
+    assert result.code == 0

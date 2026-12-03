@@ -12,6 +12,7 @@ request is checked by the `checks` job, which runs the whole suite there.
 """
 
 import argparse
+import os
 import re
 import shlex
 import shutil
@@ -142,8 +143,11 @@ def run_tests_at(repo: Path, sha: str, paths: Sequence[str], command: Sequence[s
     report = scratch / "report.xml"
     try:
         _git(repo, "worktree", "add", "--quiet", "--detach", str(worktree), sha)
+        # UTF-8 output on every platform: Windows would use the ANSI code page, and a non-ASCII
+        # test path would then reach the caller's output as bytes it cannot decode.
+        env = os.environ | {"PYTHONIOENCODING": "utf-8"}
         code = subprocess.run(
-            [*command, *paths, f"--junitxml={report}"], cwd=worktree, check=False
+            [*command, *paths, f"--junitxml={report}"], cwd=worktree, env=env, check=False
         ).returncode
         return RunResult(code=code, failed=_failed(report))
     finally:

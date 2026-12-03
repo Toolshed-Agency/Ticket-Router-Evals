@@ -4,7 +4,12 @@
       "Edit(/results/**)",
       "Edit(/data/test.lock)",
       "Edit(/docs/schemas/**)",
-      "Read(/.env)"
+      "Read(/.env)",
+      "Read(/data/tickets_test.jsonl)",
+      "Edit(/data/tickets_test.jsonl)",
+      "Read(/data/scenarios.csv)",
+      "Read(/data/labels/**)",
+      "Read(/data/disagreements.jsonl)"
     ]
   }
 }

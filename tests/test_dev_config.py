@@ -62,9 +62,26 @@ def test_mutmut_modules_exist() -> None:
         assert (REPO_ROOT / path).is_file(), path
 
 
+def test_the_dataset_modules_are_mutated() -> None:
+    # Plan P3-D11: they build the records, derive gold and write the split and lock.
+    mutmut = pyproject()["tool"]["mutmut"]
+    modules = {"evals/sources.py", "evals/labels.py", "evals/freeze.py"}
+    assert modules <= set(mutmut["only_mutate"])
+    tests = {"tests/test_sources.py", "tests/test_labels.py", "tests/test_freeze.py"}
+    assert tests <= set(mutmut["pytest_add_cli_args_test_selection"])
+
+
 def test_protected_paths_are_denied() -> None:
     settings = json.loads((REPO_ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
     rules = {"Edit(/results/**)", "Edit(/data/test.lock)", "Edit(/docs/schemas/**)", "Read(/.env)"}
+    # Plan P3-D9: nobody opens the test set, or what reveals it, while tuning.
+    rules |= {
+        "Read(/data/tickets_test.jsonl)",
+        "Edit(/data/tickets_test.jsonl)",
+        "Read(/data/scenarios.csv)",
+        "Read(/data/labels/**)",
+        "Read(/data/disagreements.jsonl)",
+    }
     assert rules <= set(settings["permissions"]["deny"])
 
 
