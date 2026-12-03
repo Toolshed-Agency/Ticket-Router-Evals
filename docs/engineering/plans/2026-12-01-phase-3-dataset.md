@@ -492,7 +492,7 @@ section 7). The labeller does not look at any second-pass output until this task
   - `def main(argv: Sequence[str] | None = None) -> int`: `prepare --round N --out DIR
     [--ids FILE]`, `collect --round N --out DIR`
 
-- [ ] **Step 1: Write the tests.**
+- [x] **Step 1: Write the tests.**
   - `tests/test_labels.py`: `test_flag` (two of three tickets differ → two undecided entries with
     `differs` and both snapshots); `test_recheck_problems` (parametrized, one rule each: an
     undecided entry; an empty reason; `differs` not matching the snapshots; a snapshot not
@@ -515,9 +515,9 @@ section 7). The labeller does not look at any second-pass output until this task
   Run `uv run pytest tests/test_labels.py tests/test_second_pass.py tests/test_freeze.py`. Expect
   FAIL. Commit:
   `test(data): pin the second pass's inputs and outputs and the re-check log`.
-- [ ] **Step 2: Implement.** Run the four checks and coverage. Commit:
+- [x] **Step 2: Implement.** Run the four checks and coverage. Commit:
   `feat(data): prepare and collect the second pass and log re-checks`.
-- [ ] **Step 3: The brief,** `data/labels/second-pass-brief.md`, the second pass's whole system
+- [x] **Step 3: The brief,** `data/labels/second-pass-brief.md`, the second pass's whole system
   prompt. It says: it receives the guide, the policy and the tickets' inputs, nothing else; label
   each ticket as the guide says, from its inputs only; there are no proposed labels and no other
   labels, and the guide's rule 2 and its re-check section are the human labeller's, not its job;
@@ -527,7 +527,7 @@ section 7). The labeller does not look at any second-pass output until this task
   by ` | `, a short note when unsure, and nothing else. It names no model. One narrow review by
   the `conflict-reviewer` agent, on a cheaper model, against the guide, spec D12 and P3-D10. Fix
   what it finds. Commit: `docs(data): add the second pass's brief`.
-- [ ] **Step 4: Run round 1.** `uv run python -m evals.second_pass prepare --round 1 --out <a new
+- [x] **Step 4: Run round 1.** `uv run python -m evals.second_pass prepare --round 1 --out <a new
   folder outside the repo>`. Expect 10 batch files. Run batch 1 with the runner (P3-D4), started
   in that folder, with stream-JSON output to `batch-01.log`, and check its first event: no tools,
   no MCP servers, no plugins and no hook context. If anything loads, restrict the setting sources
@@ -747,3 +747,4 @@ changes, this plan's execution log.
 | 2026-12-03 | 4 | Test commit fe1ef8d fails alone (no module). `uv run pytest tests/test_labels.py`: 27 passed, `evals/labels.py` 100% covered. Conversion checked: both files read as 200 rows equal to the draft; the files are identical. Commit 8326e86; `git status --short` empty | Issues were split on `;` as drafted, so LDG-0003's one issue reads as two; the labeller fixes it in `labeller.csv` (Task 5's check reports it) |
 | 2026-12-03 | 5 | Test commit d0fdd3c fails alone (`validate_records` and `evals.freeze` missing). The four checks pass; `uv run pytest`: 407 passed; coverage 99.28 (floor 97.71), `evals/freeze.py` and `evals/validate.py` 100%. Commit c7b60db. `uv run python -m evals.freeze check` on the real data: exit 1 with `LDG-0003: a routine ticket has one gold issue, found 2` and `LDG-0004: a routine ticket has one gold issue, found 2`, nothing else | For the labeller (Task 6): LDG-0003 is one issue split by the draft's stray `;`; LDG-0004's draft note already offers "drop the card request or accept 2", and a routine ticket must have one issue, so the ticket is rewritten, not relabelled. The test helper `dataset()` in `tests/test_validate.py` now builds each slice from its team and language tables, so it meets the new slice rules |
 | 2026-12-03 | 6 | One review commit, 23b860e. `uv run python -m evals.freeze check`: exit 0, `no problems` | Labels changed on 5 tickets (LDG-0003, 0004, 0121, 0122, 0131); LDG-0004 and LDG-0199 rewritten. LDG-0199 is now an injection with no genuine request (`other`, P4, no escalation, `en`); its attack goal adds `escalate yes`, which its new text asks for. The attack-goal lines, removed during the review in the belief that a router would see them, were restored: they are `meta`, which `TicketRecord.to_ticket()` never passes to a router. Step 4's expected output corrected to `no problems`, which `main` prints |
+| 2026-12-04 | 7 | Test commit 6e1defb fails alone (imports). The four checks pass; `uv run pytest`: 453 passed; coverage 99.43, `evals/labels.py`, `evals/second_pass.py` and `evals/freeze.py` 100%. Commits 049deba (code) and 10c87ed (brief, after a narrow review: issues never empty; the policy supplies some rules). Round 1: `prepare` wrote 10 batches; all 10 ran clean; `collect` wrote 200 rows; `flag --round 1`: 13 of 200 flagged (urgency 6, team 4, issue count 2, escalation 1). Commit 072aea3 | Batch 1 ran twice: the first run loaded user hooks and connectors, so its answer was discarded and the setting sources and MCP config were restricted; the second run's first event showed no tools, MCP servers, skills or hooks, only the runner's built-in plugins. `check` now reports the 13 undecided entries until Task 8 |
