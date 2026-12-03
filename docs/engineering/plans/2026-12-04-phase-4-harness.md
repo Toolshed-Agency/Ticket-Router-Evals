@@ -312,7 +312,7 @@ signature; `split_label(path: Path, root: Path) -> str`; `write_results(path: Pa
 ResultsFile) -> None` (exclusive create, LF, unescaped UTF-8); `read_results(path: Path) ->
 ResultsFile`
 
-- [ ] **Step 1: Tests,** in `tests/test_results.py` (a test commit may change an existing module
+- [x] **Step 1: Tests,** in `tests/test_results.py` (a test commit may change an existing module
   as long as the module fails at that commit, R1; existing run-id assertions for ticket files
   change with it). New: a `source: ci` or `split: test` file with `git_dirty: true` is refused; a run id
   for `data/dev.jsonl` ends `-file-dev-x1`; `split_label` gives `mine/t.jsonl` inside the root
@@ -320,8 +320,8 @@ ResultsFile`
   write to the same path raises `FileExistsError` and leaves the first intact, the file has no
   `\r`, and Urdu appears unescaped. Expect failures. Commit `test(harness): pin git_dirty, file
   run ids and results file writing`.
-- [ ] **Step 2: Implement; `uv run python -m evals.export_schemas`.**
-- [ ] **Step 3: The four checks pass;** `test_schemas_published` passes. Commit
+- [x] **Step 2: Implement; `uv run python -m evals.export_schemas`.**
+- [x] **Step 3: The four checks pass;** `test_schemas_published` passes. Commit
   `feat(harness)!: record a dirty tree and tell ticket files from splits`, with
   `BREAKING CHANGE: results files gain provenance.git_dirty; run ids for ticket files use
   file-<stem>`.
@@ -347,13 +347,13 @@ model: str, api_key: str) -> tuple[str, dict[str, str], dict[str, JsonValue]]` (
 with the key, body without it) and `parse(response: HttpResponse) -> Reply | ProviderFailure`;
 `GeminiAdapter` implements it
 
-- [ ] **Step 1: The live check first** (before any code depends on the format): with the key in
+- [x] **Step 1: The live check first** (before any code depends on the format): with the key in
   `.env`, a throwaway script in the scratchpad sends one `generateContent` call to
   `gemini-3.5-flash-lite` with `responseMimeType` and `responseJsonSchema` (an object with one
   enum field) and prints the status, the `usageMetadata` keys and `modelVersion`; and lists
   `GET v1beta/models` for the two Flash-Lite ids. If the schema field is refused, stop: it
   contradicts P4-D6. Save the reply, the key removed, as `tests/fixtures/gemini/ok.json`.
-- [ ] **Step 2: Tests.** `build`: system prompt in `systemInstruction`, messages in `contents`
+- [x] **Step 2: Tests.** `build`: system prompt in `systemInstruction`, messages in `contents`
   (`user` and `model` roles), the schema under `generationConfig`, `thinkingConfig` only when a
   level is set; the key never in the URL or body. `parse`: text joined from the non-thought
   parts; output tokens = candidates + thoughts; `test_blocked_prompt`: no candidates gives
@@ -363,9 +363,9 @@ with the key, body without it) and `parse(response: HttpResponse) -> Reply | Pro
   `http.server` on 127.0.0.1: status, body, and a timeout raised as `TransportTimeout`.
   `test_live_gemini.py` (marked `live`, skipped without the key) makes one call and checks a
   `Reply`. Expect import errors. Commit `test(harness): pin the gemini request and reply`.
-- [ ] **Step 3: Add the dependencies** (`uv add requests==2.34.2`, `uv add --dev
+- [x] **Step 3: Add the dependencies** (`uv add requests==2.34.2`, `uv add --dev
   types-requests==<newest 7 days old>`), implement.
-- [ ] **Step 4: The four checks pass;** `uv run --env-file .env pytest -m live` passes once.
+- [x] **Step 4: The four checks pass;** `uv run --env-file .env pytest -m live` passes once.
   Commit `feat(harness): call gemini over http`.
 
 ### Task 6: Prices, the cache and the model client
@@ -387,10 +387,10 @@ and `ProviderFatal(message)`; `load_prices(path: Path) -> dict[str, PriceEntry]`
 -> CacheEntry | None` and `put(key: str, entry: CacheEntry) -> None`; `cache_key(provider: str,
 model: str, body: Mapping[str, JsonValue], repeat: int) -> str`
 
-- [ ] **Step 1: Prices.** Read Google's Gemini API pricing page for the two Flash-Lite ids
+- [x] **Step 1: Prices.** Read Google's Gemini API pricing page for the two Flash-Lite ids
   (paid tier, standard context, text) on the day; write both entries with `as_of` and the URL.
   `test_prices.py`: the file loads; ids are unique; a missing model raises naming the file.
-- [ ] **Step 2: Tests.** Cache: the key changes with any of provider, model, body (one schema
+- [x] **Step 2: Tests.** Cache: the key changes with any of provider, model, body (one schema
   keyword), repeat; a write is atomic (no `.tmp` left; an existing entry is untouched by a
   failed write); `test_corrupt_entry_is_named`. Client, with the fake transport and a recording
   `sleep`: a cached call makes no request and returns the original latency with `cached` true;
@@ -401,8 +401,8 @@ model: str, body: Mapping[str, JsonValue], repeat: int) -> str`
   sent, cached calls never count; `recording()` collects the calls made inside it only; the
   key never appears in a cache file or a record. Expect import errors. Commit
   `test(harness): pin the cache, retries, recorder and spend limit`.
-- [ ] **Step 3: Implement** per P4-D5, P4-D15; cost = tokens × price ÷ 1,000,000.
-- [ ] **Step 4: The four checks pass.** Commit `feat(harness): add the model client with cache
+- [x] **Step 3: Implement** per P4-D5, P4-D15; cost = tokens × price ÷ 1,000,000.
+- [x] **Step 4: The four checks pass.** Commit `feat(harness): add the model client with cache
   and retries`.
 
 ### Task 7: The runner
@@ -551,3 +551,6 @@ results file changes in this phase, so nothing else needs restoring.
 | 2026-12-04 | 1 | `uv run pytest tests/test_stats.py -q`: 20 passed; R1 red at 245b0ac (import error) | Bisection runs until the two ends are adjacent floats, not a fixed 100 steps: the fixed count was never reached, leaving an untested exit (eb62d43). `percentile` takes q as a fraction, 0 to 1. The interval properties have no Hypothesis deadline (slow under coverage) |
 | 2026-12-04 | 2 | `uv run pytest tests/test_pii.py tests/test_parsing.py tests/test_scoring.py -q`: 30 passed; R1 red at 769dcb1 | |
 | 2026-12-04 | 3 | Escalation precision broken to count invalid outputs: `test_overall[escalation_precision-3-4]` failed, restored. `uv run coverage run -m pytest -q`: 559 passed; total 99.57; the new modules 100%. `uv run python scripts/check_test_first.py --base main`: 0 problems | Metrics recompute pass, hijack, consistency and leaks from the stored outputs |
+| 2026-12-04 | 4 | `uv run coverage run -m pytest -q`: 571 passed; total 99.57; `harness/results.py` 100%; `test_schemas_published` passes after `export_schemas`; R1 red at b21caac (import error) | `split_label` puts `./` before a relative path that is exactly `dev` or `test`, so a file with that name never reads as a split. `write_results` writes a temporary file beside the target and hard-links it in, which fails if the target exists |
+| 2026-12-04 | 5 | Live check: status 200, `responseJsonSchema` accepted, `modelVersion` `gemini-3.5-flash-lite`; `GET v1beta/models/...` lists both Flash-Lite ids. `uv run --env-file .env pytest -m live`: 1 passed. `uv run coverage run -m pytest -q`: 603 passed, 1 deselected. R1 red at b7ef648 (import error) | `types-requests` 2.33.0.20261030 (newest at least 7 days old). A blocked prompt's finish reason is `BLOCKED:<reason>`. An unreadable body is retried on 200 and on 5xx, fatal otherwise. The live reply's `usageMetadata` has no `thoughtsTokenCount` when the model does not think; it counts as 0 |
+| 2026-12-04 | 6 | Prices from Google's pricing page (paid, standard; `ai.google.dev/gemini-api/docs/pricing` now redirects to `aistudio.google.com/docs/pricing`): 3.5 Flash-Lite $0.30 input, $2.50 output per million tokens; 3.1 Flash-Lite $0.25, $1.50. `uv run coverage run -m pytest -q`: 643 passed, 1 deselected; total 99.64; every `harness/` module 100%. `uv run python scripts/check_test_first.py --base main`: 15 commits, 0 problems | `ModelClient` takes a `clock` too, so tests measure latency exactly. One purpose sent with two sets of settings is refused, so provenance never misreports them. The price entry must match the client's provider and model |
