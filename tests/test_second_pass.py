@@ -129,6 +129,7 @@ def _capitalise_team(text: str) -> str:
         (_edit("batch-03.csv", lambda t: f"\n```\n{t}```"), True),
         (_edit("batch-03.csv", lambda t: f"Here are the labels:\n{t}"), False),
         (_edit("batch-03.csv", lambda t: f"```csv\n```csv\n{t}```\n```\n"), False),
+        (_edit("batch-03.csv", lambda t: f"```csv\n{t}"), False),
         (_edit("batch-03.csv", _drop_last_row), False),
         (_edit("batch-03.csv", _extra_row), False),
         (_edit("batch-03.csv", _repeat_last_row), False),
@@ -140,6 +141,7 @@ def _capitalise_team(text: str) -> str:
         "a bare fence and blank lines",
         "text before the header",
         "two fences",
+        "a fence that does not close",
         "a missing row",
         "an extra id",
         "a repeated id",
@@ -200,3 +202,14 @@ def test_main(
     assert sorted(read_labels(repo / ROUND_FILE)) == ["LDG-0004", "LDG-0199"]
     assert main(["collect", "--round", "1", "--out", str(out)]) == 1
     assert "already exists" in capsys.readouterr().err
+
+
+def test_main_prepare_every_ticket(
+    repo: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(second_pass, "REPO", repo)
+    assert main(["prepare", "--round", "1", "--out", str(tmp_path / "out")]) == 0
+    assert "10 batch files" in capsys.readouterr().out

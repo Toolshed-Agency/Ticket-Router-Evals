@@ -292,6 +292,18 @@ def _with(entries: list[Disagreement], index: int, **update: object) -> list[Dis
     [
         (LABELLER, {1: ROUND_1}, _decided("kept"), None),
         (_changed_labeller(), {1: ROUND_1}, _decided("changed"), None),
+        (
+            LABELLER,
+            {1: ROUND_1, 2: ROUND_2},
+            [
+                *[
+                    e.model_copy(update={"decision": "kept", "reason": "again"})
+                    for e in flag(LABELLER, ROUND_2, 2)
+                ],
+                *_decided("kept"),
+            ],
+            None,
+        ),
         (LABELLER, {1: ROUND_1}, flag(LABELLER, ROUND_1, 1), "LDG-0002: round 1: no decision"),
         (LABELLER, {1: ROUND_1}, _decided("kept", reason=" "), "LDG-0002: round 1: no reason"),
         (
@@ -344,6 +356,7 @@ def _with(entries: list[Disagreement], index: int, **update: object) -> list[Dis
     ids=[
         "kept, valid",
         "changed, valid",
+        "kept in two rounds, logged out of order",
         "undecided",
         "empty reason",
         "differs not matching the snapshots",

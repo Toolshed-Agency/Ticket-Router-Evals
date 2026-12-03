@@ -2,7 +2,8 @@
 
 `python -m evals.freeze check` reports every problem in the ticket source and the labeller's
 labels while they are being edited: the source and label formats, each ticket against its
-scenario, the record rules, the whole-dataset rules and invisible characters. It writes nothing.
+scenario, the record rules, the whole-dataset rules, invisible characters and, once the second
+pass has run, the re-check log (plan P3-D12). It writes nothing.
 """
 
 import argparse
@@ -15,8 +16,16 @@ from typing import Final, cast
 
 from pydantic import ValidationError
 
+from evals import labels as _labels
 from evals.dataset import CANARY, TicketRecord
-from evals.labels import LabelRow, LabelsError, read_labels
+from evals.labels import (
+    LabelRow,
+    LabelsError,
+    read_disagreements,
+    read_labels,
+    read_rounds,
+    recheck_problems,
+)
 from evals.scenarios import Scenario, read_csv
 from evals.sources import SourceError, TicketSource, read_tickets, ticket_id
 from evals.validate import validate_records
@@ -24,9 +33,9 @@ from evals.validate import validate_records
 REPO: Final = Path(__file__).resolve().parents[1]
 SCENARIOS: Final = Path("data/scenarios.csv")
 TICKETS: Final = Path("data/tickets.md")
-LABELS: Final = Path("data/labels")
-LABELLER: Final = LABELS / "labeller.csv"
-LOG: Final = Path("data/disagreements.jsonl")
+LABELS: Final = _labels.LABELS_DIR
+LABELLER: Final = _labels.LABELLER
+LOG: Final = _labels.LOG
 
 # Plan P3-D13. Urdu uses the zero-width non-joiner and joiner, so they are allowed.
 INVISIBLE_CATEGORIES: Final = ("Cf", "Zl", "Zp")
@@ -125,11 +134,14 @@ def check(repo: Path) -> list[str]:
     try:
         drafted_by, tickets = read_tickets(repo / TICKETS)
         labels = read_labels(repo / LABELLER)
+        rounds = read_rounds(repo / LABELS)
+        log = read_disagreements(repo / LOG)
     except (SourceError, LabelsError) as error:
         return [str(error)]
     scenarios = read_csv(repo / SCENARIOS)
     records, problems = build_records(drafted_by, tickets, scenarios, labels)
-    return problems + _invisible(tickets) + validate_records(records)
+    problems += _invisible(tickets) + validate_records(records)
+    return problems + recheck_problems(labels, rounds, log)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
