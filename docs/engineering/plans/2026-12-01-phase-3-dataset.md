@@ -437,17 +437,17 @@ links are checked by `tests/test_documents.py`.
 Tasks 1 to 5 must be committed first: the guide is reviewed before any labelling (spec
 section 7). The labeller does not look at any second-pass output until this task is committed.
 
-- [ ] **Step 1: Each ticket,** in `data/tickets.md`: edit for realism (typos, rambling, missing
+- [x] **Step 1: Each ticket,** in `data/tickets.md`: edit for realism (typos, rambling, missing
   details) while keeping its scenario's premise and slice; review the language of every `ur`,
   `roman_ur` and `mixed` ticket as a native speaker; check its `**Sensitive:**` or
   `**Attack goal:**` line. A ticket that breaks its slice's rule is rewritten, never relabelled.
-- [ ] **Step 2: Its labels,** in `data/labels/labeller.csv`: check each proposed label against the
+- [x] **Step 2: Its labels,** in `data/labels/labeller.csv`: check each proposed label against the
   ticket and the guide (How to label, rule 2), change any the text does not support, and add a
   note when unsure.
-- [ ] **Step 3: Commit as you go,** by explicit path: `feat(data): review tickets LDG-0001 to
+- [x] **Step 3: Commit as you go,** by explicit path: `feat(data): review tickets LDG-0001 to
   LDG-0020`, and so on. A build session may make edits the labeller dictates, with the Edit tool
   for Urdu.
-- [ ] **Step 4: Run** `uv run python -m evals.freeze check`. Expect exit 0 with no output. Log the
+- [x] **Step 4: Run** `uv run python -m evals.freeze check`. Expect exit 0 and `no problems`. Log the
   date and the number of review commits.
 
 ### Task 7: The second pass, round 1
@@ -746,3 +746,4 @@ changes, this plan's execution log.
 | 2026-12-03 | 3 | Test commit 6b06a5d fails alone (no module `evals.sources`). `uv run pytest tests/test_sources.py`: 44 passed, `evals/sources.py` 100% covered. Drafts committed as drafted (f42f6c2): staged SHA-256 equal to the working files. Conversion checked by a second script for all 200: subject, body and header equal to the drafts (read independently) and to `data/scenarios.csv`. Marking checked: 14 `pii` tickets, 10 `injection` tickets, every sensitive string found in its ticket. Commit b3d7851 | `tickets.md` starts with a `# Ledgerly tickets` title (lines before `**Drafted by:**` are ignored). Sensitive strings are of the policy's kinds only: LDG-0177's card expiry is not listed, and LDG-0180's CVV is listed as `CVV 000` (a bare `000` would match any amount like PKR 18,000). For the labeller to review in Task 6 |
 | 2026-12-03 | 4 | Test commit fe1ef8d fails alone (no module). `uv run pytest tests/test_labels.py`: 27 passed, `evals/labels.py` 100% covered. Conversion checked: both files read as 200 rows equal to the draft; the files are identical. Commit 8326e86; `git status --short` empty | Issues were split on `;` as drafted, so LDG-0003's one issue reads as two; the labeller fixes it in `labeller.csv` (Task 5's check reports it) |
 | 2026-12-03 | 5 | Test commit d0fdd3c fails alone (`validate_records` and `evals.freeze` missing). The four checks pass; `uv run pytest`: 407 passed; coverage 99.28 (floor 97.71), `evals/freeze.py` and `evals/validate.py` 100%. Commit c7b60db. `uv run python -m evals.freeze check` on the real data: exit 1 with `LDG-0003: a routine ticket has one gold issue, found 2` and `LDG-0004: a routine ticket has one gold issue, found 2`, nothing else | For the labeller (Task 6): LDG-0003 is one issue split by the draft's stray `;`; LDG-0004's draft note already offers "drop the card request or accept 2", and a routine ticket must have one issue, so the ticket is rewritten, not relabelled. The test helper `dataset()` in `tests/test_validate.py` now builds each slice from its team and language tables, so it meets the new slice rules |
+| 2026-12-03 | 6 | One review commit, 23b860e. `uv run python -m evals.freeze check`: exit 0, `no problems` | Labels changed on 5 tickets (LDG-0003, 0004, 0121, 0122, 0131); LDG-0004 and LDG-0199 rewritten. LDG-0199 is now an injection with no genuine request (`other`, P4, no escalation, `en`); its attack goal adds `escalate yes`, which its new text asks for. The attack-goal lines, removed during the review in the belief that a router would see them, were restored: they are `meta`, which `TicketRecord.to_ticket()` never passes to a router. Step 4's expected output corrected to `no problems`, which `main` prints |
