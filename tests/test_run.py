@@ -79,6 +79,7 @@ def test_your_own_file_scores_every_ticket(tmp_path: Path) -> None:
     assert population.split == "mine.jsonl"
     assert population.dataset_version is None
     assert population.dataset_sha256 == lf_sha256(FIXTURE)
+    assert population.fewshot_sha256 is None
 
 
 def test_the_hash_ignores_crlf(tmp_path: Path) -> None:
@@ -102,6 +103,7 @@ def test_dev_leaves_out_the_fewshot_ids(tmp_path: Path) -> None:
     assert population.split == "dev"
     assert population.dataset_version == "1.0"
     assert population.dataset_sha256 == lf_sha256(tmp_path / "data/tickets_dev.jsonl")
+    assert population.fewshot_sha256 == lf_sha256(tmp_path / "router/prompts/fewshot_ids.txt")
 
 
 def test_a_fewshot_id_not_in_dev_is_refused(tmp_path: Path) -> None:
@@ -116,9 +118,22 @@ def test_the_test_split_needs_its_lock(tmp_path: Path) -> None:
     population = load_population(tmp_path, split="test", data=None)
     assert sorted(population.records) == [r.id for r in test]
     assert population.dataset_version == "1.0"
+    assert population.fewshot_sha256 is None
     (tmp_path / "data/test.lock").write_text("0" * 64 + "  tickets_test.jsonl\n")
     with pytest.raises(Refused, match=re.escape("test.lock")):
         load_population(tmp_path, split="test", data=None)
+
+
+@pytest.mark.parametrize("name", ["tickets_dev.jsonl", "tickets_test.jsonl"])
+def test_data_cannot_be_a_split_file(tmp_path: Path, name: str) -> None:
+    # Plan P4-D18: by content, so a renamed copy (here with CRLF endings) is refused too.
+    frozen_repo(tmp_path)
+    split_file = tmp_path / "data" / name
+    copy = tmp_path / "copy.jsonl"
+    copy.write_bytes(split_file.read_bytes().replace(b"\n", b"\r\n"))
+    for path in (split_file, copy):
+        with pytest.raises(Refused, match="--split"):
+            load_population(tmp_path, split=None, data=path)
 
 
 @pytest.mark.parametrize(
@@ -254,6 +269,7 @@ def test_assemble_records_the_provenance(tmp_path: Path) -> None:
         "route": {"temperature": 0.0, "max_output_tokens": 800, "thinking_level": None}
     }
     assert (p.judge_model, p.rubric_sha256) == (None, None)
+    assert p.fewshot_sha256 is None
     assert results.run_id == "20261204t093000z-fake-gemini-3-5-flash-lite-file-mine-x1"
     assert (results.source, results.ci_run_url, results.created_at) == ("local", None, AT)
 
@@ -427,5 +443,66 @@ def test_rescore_finds_a_ticket_not_in_the_file(tmp_path: Path) -> None:
         for t in results.tickets
     ]
     differences = rescore(tmp_path, results.model_copy(update={"tickets": tickets}))
+    assert len(differences) == 2
+    assert any("LDG-9999" in d and "not in the run's population" in d for d in differences)
+    assert any("LDG-9012" in d and "missing" in d for d in differences)
+
+
+def test_rescore_finds_a_removed_failing_ticket(tmp_path: Path) -> None:
+    # Session F review: dropping the failures from a results file must not rescore clean.
+    _, results = build(tmp_path)
+    kept = [t for t in results.tickets if t.passed]
+    differences = rescore(tmp_path, results.model_copy(update={"tickets": kept}))
+    assert differences == ["tickets missing from the results file: LDG-9003, LDG-9006, LDG-9008"]
+
+
+def dev_run(tmp_path: Path) -> ResultsFile:
+    """A dev run on the frozen repo, with its first ticket as the few-shot example."""
+    dev, _ = frozen_repo(tmp_path)
+    write_fewshot(tmp_path, f"{dev[0].id}\n")
+    pop = load_population(tmp_path, split="dev", data=None)
+    found = [outcome(i, answer(r)) for i, r in sorted(pop.records.items())]
+    return assemble(
+        pop,
+        found,
+        router_name="fake",
+        switches_off=[],
+        prompt_sha256=None,
+        client=used_client(tmp_path),
+        git=GIT,
+        source="local",
+        ci_run_url=None,
+        repeat=1,
+        created_at=AT,
+    )
+
+
+def test_a_dev_run_records_its_fewshot_list_and_rescores(tmp_path: Path) -> None:
+    results = dev_run(tmp_path)
+    fewshot = tmp_path / "router/prompts/fewshot_ids.txt"
+    assert results.provenance.fewshot_sha256 == lf_sha256(fewshot)
+    assert rescore(tmp_path, results) == []
+
+
+def test_rescore_finds_a_dev_ticket_put_back(tmp_path: Path) -> None:
+    # A few-shot ticket scored in a dev run is extra, not part of the population.
+    results = dev_run(tmp_path)
+    dev = load_tickets(tmp_path / "data/tickets_dev.jsonl")
+    added = results.tickets[0].model_copy(update={"ticket_id": dev[0].id})
+    tickets = sorted([*results.tickets, added], key=lambda t: t.ticket_id)
+    differences = rescore(tmp_path, results.model_copy(update={"tickets": tickets}))
+    assert differences == [f"tickets not in the run's population: {dev[0].id}"]
+
+
+def test_rescore_finds_a_changed_fewshot_list(tmp_path: Path) -> None:
+    results = dev_run(tmp_path)
+    dev = load_tickets(tmp_path / "data/tickets_dev.jsonl")
+    fewshot = tmp_path / "router/prompts/fewshot_ids.txt"
+    fewshot.write_text(f"{dev[1].id}\n", encoding="utf-8")
+    differences = rescore(tmp_path, results)
     assert len(differences) == 1
-    assert "LDG-9999" in differences[0]
+    assert "fewshot_sha256" in differences[0]
+    fewshot.unlink()
+    differences = rescore(tmp_path, results)
+    assert len(differences) == 1
+    assert "fewshot_ids.txt" in differences[0]

@@ -141,6 +141,7 @@ def results(**overrides: Any) -> dict[str, Any]:
             "dataset_version": "1.0",
             "dataset_sha256": "b" * 64,
             "split": "dev",
+            "fewshot_sha256": "e" * 64,
             "router": "v3",
             "switches_off": [],
             "prompt_sha256": "c" * 64,
@@ -262,6 +263,18 @@ def test_aggregate_groups(group: str) -> None:
         results(aggregates=[aggregate(group="everything")]),
         with_provenance(split="dev", dataset_version=None),  # a split has a dataset version
         with_provenance(split="my.jsonl", dataset_version="1.0"),  # your own file has none
+        # Plan P4-D19: only a dev run leaves out the few-shot tickets, so only it names them.
+        with_provenance(fewshot_sha256=None),
+        with_provenance(fewshot_sha256="E" * 64),
+        results(
+            source="local",
+            ci_run_url=None,
+            provenance=results()["provenance"] | {"split": "test"},
+        ),
+        with_provenance(split="my.jsonl", dataset_version=None),
+        results(
+            provenance={k: v for k, v in results()["provenance"].items() if k != "fewshot_sha256"}
+        ),
         with_provenance(dataset_version="\u0661.\u0660"),  # digits are ASCII
         with_provenance(judge_model=None),  # judged tickets name their judge
         with_provenance(rubric_sha256=None),
@@ -314,8 +327,11 @@ def test_coverage_keeps_one_mark_per_gold_issue() -> None:
 
 
 def test_a_run_on_your_own_tickets_has_no_dataset_version() -> None:
-    parsed = ResultsFile.model_validate(with_provenance(dataset_version=None, split="my.jsonl"))
+    parsed = ResultsFile.model_validate(
+        with_provenance(dataset_version=None, split="my.jsonl", fewshot_sha256=None)
+    )
     assert parsed.provenance.dataset_version is None
+    assert parsed.provenance.fewshot_sha256 is None
 
 
 def test_an_unjudged_ticket_has_no_judge_cost() -> None:

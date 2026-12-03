@@ -29,7 +29,7 @@ B = run(
     [
         ticket(ticket_id="LDG-0001"),
         ticket(ticket_id="LDG-0002", passed=False),
-        ticket(ticket_id="LDG-0004"),
+        ticket(ticket_id="LDG-0003"),
     ],
     [
         aggregate(metric="pass_rate", value=0.75, n=4, ci_low=0.2, ci_high=0.95),
@@ -62,7 +62,7 @@ def test_compare_lists_the_tickets_whose_pass_flipped() -> None:
     lines = compare(A, B).splitlines()
     assert "- LDG-0002: pass -> fail" in lines
     assert not any("LDG-0001" in line for line in lines)
-    assert not any("LDG-0003" in line or "LDG-0004" in line for line in lines)  # not in both
+    assert not any("LDG-0003" in line for line in lines)
 
 
 def test_compare_says_when_no_ticket_flipped() -> None:
@@ -79,7 +79,7 @@ def test_compare_shows_a_metric_without_a_value() -> None:
 
 
 def test_compare_refuses_different_splits() -> None:
-    other = ResultsFile.model_validate(with_provenance(split="test"))
+    other = ResultsFile.model_validate(with_provenance(split="test", fewshot_sha256=None))
     with pytest.raises(ValueError, match="split"):
         compare(A, other)
 
@@ -88,3 +88,11 @@ def test_compare_refuses_different_datasets() -> None:
     other = ResultsFile.model_validate(with_provenance(dataset_sha256="0" * 64))
     with pytest.raises(ValueError, match="dataset"):
         compare(A, other)
+
+
+def test_compare_refuses_different_tickets() -> None:
+    # Session F review: the same split and file can still score different tickets (another
+    # few-shot list, or a hand-edited results file); a ticket missing from one side is reported.
+    fewer = run("c-run", [ticket(ticket_id="LDG-0001"), ticket(ticket_id="LDG-0004")], [])
+    with pytest.raises(ValueError, match=r"LDG-0002, LDG-0003.*LDG-0004"):
+        compare(A, fewer)
