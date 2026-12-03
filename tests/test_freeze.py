@@ -1,17 +1,24 @@
-"""The check before the freeze (plan Task 5): every problem in the tickets and labels, by ticket."""
+"""The check before the freeze (plan Task 5) and the freeze itself (plan Task 9)."""
 
+import hashlib
+import re
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from typing import Final
 
 import pytest
 
 from evals import freeze
-from evals.dataset import GoldLabels
-from evals.freeze import check, main
+from evals.dataset import GoldLabels, TicketRecord, load_tickets, read_dataset_version
+from evals.freeze import build_records, check, check_lock, lock_line, main, score, split
 from evals.labels import LabelRow, flag, read_labels, write_disagreements, write_labels
+from evals.mix import SLICE_SPLIT
+from evals.scenarios import read_csv
 from evals.sources import read_tickets, render_tickets
-from router.schema import Channel, Urgency
+from evals.validate import validate_dataset
+from router.schema import Channel, Language, Team, Urgency
 from tests.dataset_fixture import write_repo
 
 
@@ -177,3 +184,133 @@ def test_main_check_exit_codes(
     assert main(["check"]) == 1
     out = capsys.readouterr().out
     assert "LDG-0003" in out
+
+
+# The freeze (plan Task 9): the split, the lock and the frozen dataset.
+
+
+def _records(root: Path) -> list[TicketRecord]:
+    drafted_by, tickets = read_tickets(root / freeze.TICKETS)
+    scenarios = read_csv(root / freeze.SCENARIOS)
+    records, problems = build_records(
+        drafted_by, tickets, scenarios, read_labels(root / freeze.LABELLER)
+    )
+    assert problems == []
+    return records
+
+
+def _with(record: TicketRecord, language: Language, team: Team) -> TicketRecord:
+    gold = record.gold.model_copy(update={"language": language, "team": team})
+    return record.model_copy(update={"gold": gold})
+
+
+def test_score_by_hand(repo: Path) -> None:
+    base = _records(repo)[:8]
+    everything = [
+        _with(r, Language.EN if i < 4 else Language.UR, Team.BILLING) for i, r in enumerate(base)
+    ]
+    # en: 4 x 2 - 4 = 4; ur: 4 x 0 - 4 = -4; billing: 4 x 2 - 8 = 0. 16 + 16 + 0 = 32.
+    assert score(everything[:2], everything) == 32
+
+
+def test_split_matches_the_mix(repo: Path) -> None:
+    dev, test = split(_records(repo))
+    assert len(dev) + len(test) == 200
+    assert not {r.id for r in dev} & {r.id for r in test}
+    for slice_, (n_dev, n_test) in SLICE_SPLIT.items():
+        assert sum(r.meta is not None and r.meta.slice is slice_ for r in dev) == n_dev
+        assert sum(r.meta is not None and r.meta.slice is slice_ for r in test) == n_test
+    assert [r.id for r in dev] == sorted(r.id for r in dev)
+    assert [r.id for r in test] == sorted(r.id for r in test)
+
+
+def test_split_is_deterministic(repo: Path) -> None:
+    records = _records(repo)
+    assert split(records) == split(list(reversed(records)))
+
+
+def test_split_spreads_language_and_team(repo: Path) -> None:
+    records = _records(repo)
+    _, test = split(records)
+    for key in (lambda r: r.gold.language, lambda r: r.gold.team):
+        total = Counter(key(r) for r in records)
+        in_test = Counter(key(r) for r in test)
+        for value, n in total.items():
+            assert abs(in_test[value] - n / 4) <= 2, (value, in_test[value], n)
+
+
+def test_lock_line_ignores_line_endings() -> None:
+    lf = b'{"id": "LDG-0001"}\n{"id": "LDG-0002"}\n'
+    line = lock_line(lf)
+    assert line == lock_line(lf.replace(b"\n", b"\r\n"))
+    assert re.fullmatch(r"[0-9a-f]{64}  tickets_test\.jsonl\n", line)
+    assert line == f"{hashlib.sha256(lf).hexdigest()}  tickets_test.jsonl\n"
+
+
+def _write_test_and_lock(root: Path) -> None:
+    (root / freeze.TEST).write_bytes(b'{"id": "LDG-0001"}\n')
+    (root / freeze.LOCK).write_text(lock_line(b'{"id": "LDG-0001"}\n'), encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("edit", "ok"),
+    [
+        (lambda root: None, True),
+        (lambda root: (root / freeze.TEST).write_bytes(b'{"id": "LDG-0002"}\n'), False),
+        (lambda root: (root / freeze.LOCK).unlink(), False),
+        (lambda root: (root / freeze.TEST).unlink(), False),
+    ],
+    ids=["matching", "one byte changed", "no lock", "no test file"],
+)
+def test_check_lock(tmp_path: Path, edit: Callable[[Path], None], ok: bool) -> None:
+    (tmp_path / "data").mkdir()
+    _write_test_and_lock(tmp_path)
+    edit(tmp_path)
+    assert (check_lock(tmp_path) == []) is ok
+
+
+URDU: Final = "".join(map(chr, (0x0645, 0x06CC, 0x0631, 0x0627, 0x0020, 0x0628, 0x0644)))
+
+
+def _outputs(root: Path) -> dict[Path, bytes]:
+    paths = (freeze.DEV, freeze.TEST, freeze.VERSION, freeze.LOCK)
+    return {p: (root / p).read_bytes() for p in paths if (root / p).exists()}
+
+
+def test_freeze_writes_the_dataset_once(repo: Path) -> None:
+    _edit_ticket(repo, "LDG-0002", body=f"{URDU} ticket 2.")
+    assert freeze.freeze(repo) == []
+    files = _outputs(repo)
+    assert len(files) == 4
+    assert files[freeze.DEV].count(b"\n") == 150
+    assert files[freeze.TEST].count(b"\n") == 50
+    for content in files.values():
+        assert b"\r" not in content
+    dev = load_tickets(repo / freeze.DEV)
+    test = load_tickets(repo / freeze.TEST)
+    assert validate_dataset(dev, test) == []
+    assert read_dataset_version(repo / freeze.VERSION) == "1.0"
+    assert files[freeze.VERSION] == b"1.0\n"
+    assert check_lock(repo) == []
+    both = (files[freeze.DEV] + files[freeze.TEST]).decode("utf-8")
+    assert URDU in both
+    assert "\\u06" not in both
+    assert freeze.freeze(repo)
+    assert _outputs(repo) == files
+
+
+def test_freeze_refuses_when_check_fails(repo: Path) -> None:
+    _edit_ticket(repo, "LDG-0003", channel=Channel.EMAIL)
+    problems = freeze.freeze(repo)
+    assert any("LDG-0003" in p for p in problems)
+    assert _outputs(repo) == {}
+
+
+def test_main_freeze_exit_codes(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(freeze, "REPO", repo)
+    assert main(["freeze"]) == 0
+    assert "tickets_test.jsonl" in capsys.readouterr().out
+    assert main(["freeze"]) == 1
+    assert "already exists" in capsys.readouterr().out
