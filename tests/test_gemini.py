@@ -128,11 +128,28 @@ def test_blocked_prompt() -> None:
 
 
 def test_a_candidate_with_no_parts_is_empty_text() -> None:
-    body = {"candidates": [{"finishReason": "MAX_TOKENS"}], "usageMetadata": {}}
+    body = {
+        "candidates": [{"finishReason": "MAX_TOKENS"}],
+        "usageMetadata": {"promptTokenCount": 40},
+    }
     reply = GeminiAdapter().parse(HttpResponse(200, {}, json.dumps(body).encode()))
     assert reply == Reply(
-        text="", input_tokens=0, output_tokens=0, finish_reason="MAX_TOKENS", model_version=None
+        text="", input_tokens=40, output_tokens=0, finish_reason="MAX_TOKENS", model_version=None
     )
+
+
+@pytest.mark.parametrize("usage", [None, {}, {"candidatesTokenCount": 5}])
+def test_a_reply_without_token_counts_is_retried(usage: dict[str, int] | None) -> None:
+    # Session F review: a missing count must never become a silent $0 cost.
+    body: dict[str, object] = {
+        "candidates": [{"content": {"parts": [{"text": "{}"}]}, "finishReason": "STOP"}]
+    }
+    if usage is not None:
+        body["usageMetadata"] = usage
+    failure = GeminiAdapter().parse(HttpResponse(200, {}, json.dumps(body).encode()))
+    assert isinstance(failure, ProviderFailure)
+    assert failure.kind == "retry"
+    assert "unreadable" in failure.message
 
 
 def test_rate_limit_waits_the_given_delay() -> None:

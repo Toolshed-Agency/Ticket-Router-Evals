@@ -506,3 +506,56 @@ def test_rescore_finds_a_changed_fewshot_list(tmp_path: Path) -> None:
     differences = rescore(tmp_path, results)
     assert len(differences) == 1
     assert "fewshot_ids.txt" in differences[0]
+
+
+# --- rescore: cost (P4-D20) --------------------------------------------------------------------
+
+
+def with_tickets(pop: Population, results: ResultsFile, **changes: Any) -> ResultsFile:
+    """LDG-9001 changed by `changes`, with the aggregates recomputed, so only the cost check can
+    tell."""
+    tickets = [
+        t.model_copy(update=changes) if t.ticket_id == "LDG-9001" else t for t in results.tickets
+    ]
+    return results.model_copy(
+        update={"tickets": tickets, "aggregates": aggregates(pop.records, tickets)}
+    )
+
+
+def test_rescore_finds_an_edited_cost(tmp_path: Path) -> None:
+    # Session F review: every cost set to 0 rescored clean. 1000 x 0.30 + 200 x 2.50 per million.
+    pop, results = build(tmp_path)
+    differences = rescore(tmp_path, with_tickets(pop, results, cost_usd=0.0))
+    assert differences == ["LDG-9001: cost_usd stored 0.0, recomputed 0.0008"]
+
+
+def test_rescore_finds_edited_tokens(tmp_path: Path) -> None:
+    pop, results = build(tmp_path)
+    differences = rescore(tmp_path, with_tickets(pop, results, output_tokens=201))
+    assert differences == ["LDG-9001: cost_usd stored 0.0008, recomputed 0.0008025"]
+
+
+def test_rescore_allows_summation_noise(tmp_path: Path) -> None:
+    # A ticket's cost is summed over its calls, so the last digits may differ from one product.
+    pop, results = build(tmp_path)
+    assert rescore(tmp_path, with_tickets(pop, results, cost_usd=0.0008 + 1e-13)) == []
+    differences = rescore(tmp_path, with_tickets(pop, results, cost_usd=0.0008 + 1e-11))
+    assert len(differences) == 1
+    assert differences[0].startswith("LDG-9001: cost_usd stored")
+
+
+def test_rescore_finds_a_cost_without_tokens_or_tokens_without_a_cost(tmp_path: Path) -> None:
+    pop, results = build(tmp_path)
+    no_tokens = with_tickets(pop, results, input_tokens=None, output_tokens=None)
+    assert rescore(tmp_path, no_tokens) == ["LDG-9001: cost_usd stored 0.0008, recomputed None"]
+    no_cost = with_tickets(pop, results, cost_usd=None)
+    assert rescore(tmp_path, no_cost) == ["LDG-9001: cost_usd stored None, recomputed 0.0008"]
+    neither = with_tickets(pop, results, input_tokens=None, output_tokens=None, cost_usd=None)
+    assert rescore(tmp_path, neither) == []  # the router bypassed the model client
+
+
+def test_rescore_needs_the_runs_price(tmp_path: Path) -> None:
+    _, results = build(tmp_path)
+    provenance = results.provenance.model_copy(update={"prices": []})
+    differences = rescore(tmp_path, results.model_copy(update={"provenance": provenance}))
+    assert differences == ["provenance.prices: no price for gemini/gemini-3.5-flash-lite"]
