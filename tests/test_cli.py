@@ -316,6 +316,8 @@ def test_a_switch_must_say_off(repo: Path) -> None:
     ("router", "said"),
     [
         ("tests.fake_router:BadHashRouter", "prompt_sha256"),
+        ("tests.fake_router:NamelessRouter", "name"),
+        ("tests.fake_router:BlankNameRouter", "name"),
         ("tests.fake_router:Missing", "tests.fake_router:Missing"),
         ("no_such_module_here:Router", "no_such_module_here"),
         ("v9", "v9"),
@@ -346,6 +348,21 @@ def test_a_ci_run_links_its_log(repo: Path, monkeypatch: pytest.MonkeyPatch) -> 
     assert (
         str(results.ci_run_url) == "https://github.com/example/ticket-router-evals/actions/runs/42"
     )
+
+
+def test_a_ci_run_on_a_dirty_tree_is_refused_before_any_call(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake = serve(monkeypatch, all_gold())
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "example/ticket-router-evals")
+    monkeypatch.setenv("GITHUB_RUN_ID", "42")
+    (repo / "notes.txt").write_text("uncommitted\n")
+    assert cli.main(ON_FILE) == 1
+    assert "clean" in capsys.readouterr().err
+    assert fake.sent == []
+    assert written(repo) == []
 
 
 def test_actions_without_the_run_variables_is_local(
@@ -428,12 +445,25 @@ def test_compare_prints_the_table(
     assert "| pass_rate | 1.000 | 1.000 | +0.000 |" in out
 
 
-def test_repeat_and_limit_must_be_positive(
-    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--repeat", "0"],
+        ["--limit", "0"],
+        ["--limit", "-3"],
+        ["--max-cost", "0"],
+        ["--max-cost", "-1"],
+        ["--max-cost", "nan"],
+        ["--repeat", "two"],
+    ],
+)
+def test_bad_numbers_are_usage_errors(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, extra: list[str]
 ) -> None:
     serve(monkeypatch, [])
-    assert cli.main([*ON_FILE, "--repeat", "0"]) == 1
-    assert "--repeat" in capsys.readouterr().err
+    with pytest.raises(SystemExit) as exit_:
+        cli.main([*ON_FILE, *extra])
+    assert exit_.value.code == 2
 
 
 def test_the_real_clock_and_transport() -> None:

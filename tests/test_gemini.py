@@ -201,6 +201,14 @@ def test_a_success_body_that_is_not_json_is_retried() -> None:
     assert failure.kind == "retry"
 
 
+def test_an_unreadable_rate_limit_is_retried() -> None:
+    # Session F review: a 429 is retried whatever its body, like the other retried statuses.
+    failure = GeminiAdapter().parse(HttpResponse(429, {}, b"<html>Too many requests</html>"))
+    assert isinstance(failure, ProviderFailure)
+    assert (failure.kind, failure.retry_after_s) == ("retry", None)
+    assert "Too many requests" in failure.message
+
+
 def test_an_unreadable_client_error_is_fatal() -> None:
     failure = GeminiAdapter().parse(HttpResponse(404, {}, b"<html>Not found</html>"))
     assert isinstance(failure, ProviderFailure)

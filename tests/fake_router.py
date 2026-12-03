@@ -39,3 +39,16 @@ class SwitchedRouter(FakeRouter):
 
 class BadHashRouter(FakeRouter):
     prompt_sha256 = "not a hash"
+
+
+class NamelessRouter:
+    """A router with no `name`, which provenance and the run id need."""
+
+    predict = FakeRouter.predict
+
+    def __init__(self, client: ModelClient) -> None:
+        self.client = client
+
+
+class BlankNameRouter(FakeRouter):
+    name = "  "
