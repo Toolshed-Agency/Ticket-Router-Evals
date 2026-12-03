@@ -1,0 +1,274 @@
+"""A Ledgerly run, start to end (spec sections 5 and 6; plan Task 8, P4-D7, P4-D14).
+
+`load_population` reads the tickets a run scores, `assemble` turns the runner's outcomes into a
+`ResultsFile`, and `rescore` recomputes a stored run's scores and aggregates from today's ticket
+file and lists every difference.
+"""
+
+import hashlib
+import subprocess
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Final, Literal
+
+from evals.dataset import TicketRecord, load_tickets, read_dataset_version
+from evals.freeze import DEV, TEST, VERSION, check_lock
+from evals.metrics import aggregates
+from evals.scoring import pii_leak, ticket_passed
+from harness.model import ModelClient
+from harness.results import (
+    FORMAT_VERSION,
+    SPLITS,
+    Aggregate,
+    Provenance,
+    Repeat,
+    ResultsFile,
+    TicketResult,
+    make_run_id,
+    split_label,
+)
+from harness.runner import Outcome
+from router.schema import RouterOutput
+
+FEWSHOT_IDS: Final = Path("router/prompts/fewshot_ids.txt")
+_SPLIT_FILES: Final = {"dev": DEV, "test": TEST}
+
+
+class Refused(Exception):
+    """A run that must not start, with the reason (exit 1)."""
+
+
+@dataclass(frozen=True)
+class GitState:
+    commit: str
+    dirty: bool
+
+
+@dataclass(frozen=True)
+class Population:
+    """The tickets a run scores, by id, and what provenance says about where they came from."""
+
+    records: dict[str, TicketRecord]
+    split: str
+    dataset_version: str | None
+    dataset_sha256: str
+
+
+def _git(root: Path, *args: str) -> str:
+    # Fixed git arguments, no shell; git is found on PATH like every other command here.
+    try:
+        done = subprocess.run(  # noqa: S603
+            ["git", *args],  # noqa: S607
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+    except (OSError, subprocess.CalledProcessError) as e:
+        raise Refused(f"git {' '.join(args)} failed in {root}: a run needs a git commit") from e
+    return done.stdout.strip()
+
+
+def git_state(root: Path) -> GitState:
+    """The commit checked out and whether the tree has uncommitted changes (P4-D7)."""
+    commit = _git(root, "rev-parse", "HEAD")
+    dirty = _git(root, "status", "--porcelain") != ""
+    return GitState(commit=commit, dirty=dirty)
+
+
+def _sha256(path: Path) -> str:
+    """The file's SHA-256 with LF line endings, as the test lock computes it."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def _fewshot_ids(root: Path, dev: Mapping[str, TicketRecord]) -> set[str]:
+    path = root / FEWSHOT_IDS
+    if not path.is_file():
+        raise Refused(
+            f"{FEWSHOT_IDS.as_posix()} does not exist yet (phase 5 writes it): dev runs leave "
+            "the few-shot examples out, so they wait for it"
+        )
+    ids: set[str] = set()
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        text = line.strip()
+        if text and not text.startswith("#"):
+            ids.add(text)
+    unknown = sorted(ids - dev.keys())
+    if unknown:
+        raise Refused(f"{FEWSHOT_IDS.as_posix()}: not in the dev split: {', '.join(unknown)}")
+    return ids
+
+
+def load_population(root: Path, *, split: str | None, data: Path | None) -> Population:
+    """The tickets for `--split dev|test` or `--data <path>` (exactly one). Dev leaves out the
+    few-shot ids; test needs a matching lock; your own file scores every ticket."""
+    if (split is None) == (data is None):
+        raise ValueError("give a split or a ticket file, not both or neither")
+    if data is not None:
+        by_id = {r.id: r for r in load_tickets(data)}
+        return Population(by_id, split_label(data, root), None, _sha256(data))
+    if split not in _SPLIT_FILES:
+        raise ValueError(f"split must be dev or test, not {split!r}")
+    if split == "test":
+        problems = check_lock(root)
+        if problems:
+            raise Refused("; ".join(problems))
+    path = root / _SPLIT_FILES[split]
+    by_id = {r.id: r for r in load_tickets(path)}
+    if split == "dev":
+        for ticket_id in _fewshot_ids(root, by_id):
+            del by_id[ticket_id]
+    version = read_dataset_version(root / VERSION)
+    return Population(by_id, split, version, _sha256(path))
+
+
+def _output(stored: object) -> RouterOutput | None:
+    return None if stored is None else RouterOutput.model_validate(stored)
+
+
+def _ticket_result(record: TicketRecord, outcome: Outcome) -> TicketResult:
+    output = _output(outcome.output)
+    return TicketResult(
+        ticket_id=outcome.ticket_id,
+        output=outcome.output,
+        raw_text=outcome.raw_text,
+        valid_first_try=outcome.valid_first_try,
+        latency_ms=outcome.latency_ms,
+        input_tokens=outcome.input_tokens,
+        output_tokens=outcome.output_tokens,
+        cost_usd=outcome.cost_usd,
+        cached=outcome.cached,
+        verdicts=[],
+        judge_input_tokens=None,
+        judge_output_tokens=None,
+        judge_cost_usd=None,
+        pii_leak=pii_leak(record, output),
+        coverage=None,
+        passed=ticket_passed(record.gold, output),
+        repeats=[Repeat(output=o, raw_text=r) for o, r in outcome.repeats],
+    )
+
+
+def assemble(
+    population: Population,
+    outcomes: Sequence[Outcome],
+    *,
+    router_name: str,
+    switches_off: Sequence[str],
+    prompt_sha256: str | None,
+    client: ModelClient,
+    git: GitState,
+    source: Literal["ci", "local"],
+    ci_run_url: str | None,
+    repeat: int,
+    created_at: datetime,
+) -> ResultsFile:
+    """The results file for one run: every ticket in the population exactly once, scored, with
+    every aggregate. Tickets are in id order."""
+    by_id = {o.ticket_id: o for o in outcomes}
+    extra = sorted(by_id.keys() - population.records.keys())
+    if extra:
+        raise ValueError(f"outcomes for tickets not in the population: {', '.join(extra)}")
+    missing = sorted(population.records.keys() - by_id.keys())
+    if missing or len(by_id) != len(outcomes):
+        raise ValueError(f"every ticket needs one outcome; missing: {', '.join(missing)}")
+    tickets = [_ticket_result(population.records[i], by_id[i]) for i in sorted(by_id)]
+    provenance = Provenance(
+        git_commit=git.commit,
+        git_dirty=git.dirty,
+        dataset_version=population.dataset_version,
+        dataset_sha256=population.dataset_sha256,
+        split=population.split,
+        router=router_name,
+        switches_off=sorted(switches_off),
+        prompt_sha256=prompt_sha256,
+        model=client.model,
+        provider=client.provider,
+        request_settings=dict(client.settings_by_purpose()),
+        judge_model=None,
+        rubric_sha256=None,
+        prices=[client.price],
+    )
+    return ResultsFile.model_validate(
+        {
+            "format_version": FORMAT_VERSION,
+            "run_id": make_run_id(
+                created_at, router_name, switches_off, client.model, population.split, repeat
+            ),
+            "created_at": created_at,
+            "source": source,
+            "ci_run_url": ci_run_url,
+            "provenance": provenance,
+            "tickets": tickets,
+            "aggregates": aggregates(population.records, tickets),
+        }
+    )
+
+
+def _ticket_file(root: Path, split: str) -> Path:
+    if split in SPLITS:
+        return root / _SPLIT_FILES[split]
+    return root / split.removeprefix("./")
+
+
+def _aggregate_differences(stored: list[Aggregate], fresh: list[Aggregate]) -> list[str]:
+    old = {(a.metric, a.group): a for a in stored}
+    new = {(a.metric, a.group): a for a in fresh}
+    differences: list[str] = []
+    for key in sorted(old.keys() | new.keys()):
+        name = f"{key[0]} ({key[1]})"
+        if key not in old:
+            differences.append(f"{name}: missing from the stored aggregates")
+        elif key not in new:
+            differences.append(f"{name}: stored but not recomputed")
+        elif old[key] != new[key]:
+            differences.append(
+                f"{name}: stored {old[key].model_dump()}, recomputed {new[key].model_dump()}"
+            )
+    return differences
+
+
+def rescore(root: Path, results: ResultsFile) -> list[str]:
+    """Every difference between the stored scores and aggregates and those recomputed from the
+    ticket file today; empty when there is none. A changed ticket file is the only difference
+    reported, since nothing recomputed from it would be comparable."""
+    path = _ticket_file(root, results.provenance.split)
+    if not path.is_file():
+        return [f"{path}: the run's ticket file is not there"]
+    today = _sha256(path)
+    if today != results.provenance.dataset_sha256:
+        return [
+            f"dataset_sha256: the run used {results.provenance.dataset_sha256}, "
+            f"{path} is now {today}"
+        ]
+    records = {r.id: r for r in load_tickets(path)}
+    unknown = [t.ticket_id for t in results.tickets if t.ticket_id not in records]
+    if unknown:
+        return [f"tickets not in {path}: {', '.join(unknown)}"]
+    differences: list[str] = []
+    for stored in results.tickets:
+        fresh = _ticket_result(records[stored.ticket_id], _as_outcome(stored))
+        for field in ("passed", "pii_leak"):
+            was, now = getattr(stored, field), getattr(fresh, field)
+            if was != now:
+                differences.append(f"{stored.ticket_id}: {field} stored {was}, recomputed {now}")
+    differences += _aggregate_differences(results.aggregates, aggregates(records, results.tickets))
+    return differences
+
+
+def _as_outcome(stored: TicketResult) -> Outcome:
+    return Outcome(
+        ticket_id=stored.ticket_id,
+        output=stored.output,
+        raw_text=stored.raw_text,
+        valid_first_try=stored.valid_first_try,
+        latency_ms=stored.latency_ms,
+        input_tokens=stored.input_tokens,
+        output_tokens=stored.output_tokens,
+        cost_usd=stored.cost_usd,
+        cached=stored.cached,
+        repeats=[(r.output, r.raw_text) for r in stored.repeats],
+    )

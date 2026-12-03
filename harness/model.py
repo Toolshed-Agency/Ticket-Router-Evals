@@ -110,6 +110,11 @@ class ModelClient:
     def provider(self) -> str:
         return self._adapter.provider
 
+    @property
+    def price(self) -> PriceEntry:
+        """The price entry every cost is computed from, for `provenance.prices`."""
+        return self._price
+
     def settings_by_purpose(self) -> dict[str, dict[str, JsonValue]]:
         """The settings sent for each purpose, for `provenance.request_settings`."""
         return {purpose: dict(settings) for purpose, settings in self._settings.items()}
