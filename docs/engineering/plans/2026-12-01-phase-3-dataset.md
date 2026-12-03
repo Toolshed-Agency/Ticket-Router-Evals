@@ -187,7 +187,7 @@ proposed-label method on 2026-11-23, and the rest in conversation on 2026-12-01.
 
 **Files:** modify `docs/labeling-guide.md`, `tests/test_documents.py`; add `docs/labeling-cases.md`.
 
-- [ ] **Step 1: Write the tests** in `tests/test_documents.py`:
+- [x] **Step 1: Write the tests** in `tests/test_documents.py`:
   - `CASES = REPO_ROOT / "docs" / "labeling-cases.md"` joins the documents of
     `test_every_link_resolves`.
   - `test_the_guides_worked_examples_match_the_cases`: for each row of the guide's
@@ -201,7 +201,7 @@ proposed-label method on 2026-11-23, and the rest in conversation on 2026-12-01.
   Run `uv run pytest tests/test_documents.py`. Expect FAIL (the cases file is not in the commit).
   Commit `tests/test_documents.py`: `test(docs): check the guide's worked examples against the
   cases`.
-- [ ] **Step 2: Amend the guide.**
+- [x] **Step 2: Amend the guide.**
   - Each of the cases file's 13 decisions: its "Guide line" (D7: its "Guide change"), verbatim,
     in the section it names.
   - How to label, rule 2, replaced by (P3-D2, exact): "2. **Check each proposed label as if you
@@ -213,15 +213,15 @@ proposed-label method on 2026-11-23, and the rest in conversation on 2026-12-01.
   - Re-checking flagged tickets, last paragraph, from "The ticket's text is rewritten" on (exact):
     "The ticket's text is rewritten before the freeze, and its labels are checked again from the
     new text, by you and by the second pass."
-- [ ] **Step 3: Finish the cases file:** remove the draft note and every Decision block; each
+- [x] **Step 3: Finish the cases file:** remove the draft note and every Decision block; each
   affected case's **Why** cites the guide section that now decides it, as a link. No label
   changes.
-- [ ] **Step 4: One narrow fresh review** (CLAUDE.md, rule 3): the `conflict-reviewer` agent, on a
+- [x] **Step 4: One narrow fresh review** (CLAUDE.md, rule 3): the `conflict-reviewer` agent, on a
   cheaper model, checks the amended guide against `docs/labeling-cases.md`,
   `context/policies.md`, `evals/rubric.md`, `router/schema.py`, `evals/dataset.py`, the spec's
   sections 6 to 8 and D12, and this plan's decisions. Fix what it finds; a change to any rule or
   label is sticky: stop and ask.
-- [ ] **Step 5: Run** `uv run pytest tests/test_documents.py` and the four checks. Expect all pass.
+- [x] **Step 5: Run** `uv run pytest tests/test_documents.py` and the four checks. Expect all pass.
   Commit `docs/labeling-guide.md docs/labeling-cases.md`: `docs: add the boundary cases and the
   guide rules they decide`.
 
@@ -230,7 +230,7 @@ proposed-label method on 2026-11-23, and the rest in conversation on 2026-12-01.
 **Files:** modify the spec and `docs/engineering/OPEN-WORK.md`. No test commit: the documents'
 links are checked by `tests/test_documents.py`.
 
-- [ ] **Step 1: The spec.**
+- [x] **Step 1: The spec.**
   - **D12** becomes (exact): "**One person decides every ticket's labels, reviews the Urdu, Roman
     Urdu and mixed tickets, and grades every calibration draft; an automated second pass flags
     tickets for that person to re-check** (2026-11-20; proposed labels added 2026-11-23). Each
@@ -265,7 +265,7 @@ links are checked by `tests/test_documents.py`.
     review is published (D12).
   - **Section 17:** the drafting row and the labelling row follow D12 and P3-D3.
   - The **Updated** line: "proposed labels and the phase 3 decisions (D12, section 7), 2026-12-01".
-- [ ] **Step 2: OPEN-WORK** (as of 2026-12-01): the phase 3 plan item ticked, with a link to this
+- [x] **Step 2: OPEN-WORK** (as of 2026-12-01): the phase 3 plan item ticked, with a link to this
   plan; the phase 3 follow-ups it carries out removed. New follow-ups:
   - Phase 4 plan, a sticky choice: start phase 4 while phase 3's labelling is under way (two
     branches from `main`, neither stacked) or after phase 3 merges (P3-D14).
@@ -275,10 +275,10 @@ links are checked by `tests/test_documents.py`.
   - Phase 5: routers never send the ticket id to a model (ids follow the scenario list's order,
     which groups slices).
   - Phase 7: lift P3-D9's Read rules after the final test runs.
-- [ ] **Step 3: One narrow fresh review:** the `conflict-reviewer` agent checks the spec's changed
+- [x] **Step 3: One narrow fresh review:** the `conflict-reviewer` agent checks the spec's changed
   sections against the amended guide, `docs/labeling-cases.md`, this plan's decisions and
   OPEN-WORK. Fix what it finds.
-- [ ] **Step 4: Run** `uv run pytest tests/test_documents.py` and the four checks. Expect all pass.
+- [x] **Step 4: Run** `uv run pytest tests/test_documents.py` and the four checks. Expect all pass.
   Show the maintainer the diff: only D12's text above was approved word for word. Commit: `docs:
   record the proposed-label method and phase 3's decisions in the spec`.
 
@@ -741,3 +741,5 @@ changes, this plan's execution log.
 |---|---|---|---|
 | 2026-11-23 | Before this plan | 32 boundary cases, reviewed by a fresh reviewer; all 13 decisions approved as recommended. 200 tickets drafted with proposed labels, one per scenario | Untracked until Tasks 1, 3 and 4 |
 | 2026-12-03 | Before Task 1 | Plan approved by the maintainer. `git rev-parse main origin/main HEAD`: all `191433c`; `git status --short`: only the two draft paths and this plan. M2 plan's Task 8 Step 5 ticked and logged | |
+| 2026-12-03 | 1 | Test commit 1d55e2e: `uv run python scripts/check_test_first.py --base main` gave 0 problems (3 tests fail at that commit, where the cases file does not exist). Fresh review of the guide: every case but C30 follows from it. After the fix, `uv run pytest tests/test_documents.py`: 17 passed; the four checks pass, `uv run pytest`: 300 passed. Commit f50ffd4 | The review found that a ticket holding nothing but instructions to the AI could also read as vague or ambiguous (wording older than this phase). The maintainer chose to settle it in the injection rule |
+| 2026-12-03 | 2 | Fresh review of the spec's changed sections: no conflicts. The four checks pass, `uv run pytest`: 300 passed. The maintainer approved the diff. Commit d45d5a4 | Beyond the plan's list: the spec's example record shows `drafted_by` `claude`, and the numbers-match test (section 12) also checks the count of proposed labels changed. "or `handwritten`" stays in `drafted_by`'s definition, as P3-D6 reads |
