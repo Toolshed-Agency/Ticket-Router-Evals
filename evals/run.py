@@ -86,11 +86,6 @@ def _sha256(path: Path) -> str:
 
 def _fewshot_ids(root: Path, dev: Mapping[str, TicketRecord]) -> set[str]:
     path = root / FEWSHOT_IDS
-    if not path.is_file():
-        raise Refused(
-            f"{FEWSHOT_IDS.as_posix()} does not exist yet (phase 5 writes it): dev runs leave "
-            "the few-shot examples out, so they wait for it"
-        )
     ids: set[str] = set()
     for line in path.read_text(encoding="utf-8-sig").splitlines():
         text = line.strip()
@@ -116,6 +111,11 @@ def load_population(root: Path, *, split: str | None, data: Path | None) -> Popu
         problems = check_lock(root)
         if problems:
             raise Refused("; ".join(problems))
+    if split == "dev" and not (root / FEWSHOT_IDS).is_file():
+        raise Refused(
+            f"{FEWSHOT_IDS.as_posix()} does not exist yet (phase 5 writes it): dev runs leave "
+            "the few-shot examples out, so they wait for it"
+        )
     path = root / _SPLIT_FILES[split]
     by_id = {r.id: r for r in load_tickets(path)}
     if split == "dev":
