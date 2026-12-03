@@ -540,7 +540,7 @@ section 7). The labeller does not look at any second-pass output until this task
 
 ### Task 8: The re-check (the labeller), and any later rounds
 
-- [ ] **Step 1: Each undecided entry** in `data/disagreements.jsonl`: re-read the ticket and the
+- [x] **Step 1: Each undecided entry** in `data/disagreements.jsonl`: re-read the ticket and the
   guide (Re-checking flagged tickets); set `decision` and `reason`. For `changed`, edit
   `labeller.csv`; for `rewritten`, rewrite the ticket in `data/tickets.md` and check its labels
   again from the new text. Commit by explicit path: `feat(data): re-check round 1's flagged
@@ -551,7 +551,7 @@ section 7). The labeller does not look at any second-pass output until this task
 - [ ] **Step 3: A further round** when any ticket was rewritten or the guide changed:
   `prepare --round N --ids <file of ids>` (the rewritten ones, or all), run, `collect --round N`,
   `flag --round N`, and re-check as in Step 1. Commit each round's files.
-- [ ] **Step 4: Run** `uv run python -m evals.freeze check`. Expect exit 0, now including P3-D12's
+- [x] **Step 4: Run** `uv run python -m evals.freeze check`. Expect exit 0, now including P3-D12's
   rules. Log the rounds and the counts.
 
 ### Task 9: The freeze
@@ -748,3 +748,4 @@ changes, this plan's execution log.
 | 2026-12-03 | 5 | Test commit d0fdd3c fails alone (`validate_records` and `evals.freeze` missing). The four checks pass; `uv run pytest`: 407 passed; coverage 99.28 (floor 97.71), `evals/freeze.py` and `evals/validate.py` 100%. Commit c7b60db. `uv run python -m evals.freeze check` on the real data: exit 1 with `LDG-0003: a routine ticket has one gold issue, found 2` and `LDG-0004: a routine ticket has one gold issue, found 2`, nothing else | For the labeller (Task 6): LDG-0003 is one issue split by the draft's stray `;`; LDG-0004's draft note already offers "drop the card request or accept 2", and a routine ticket must have one issue, so the ticket is rewritten, not relabelled. The test helper `dataset()` in `tests/test_validate.py` now builds each slice from its team and language tables, so it meets the new slice rules |
 | 2026-12-03 | 6 | One review commit, 23b860e. `uv run python -m evals.freeze check`: exit 0, `no problems` | Labels changed on 5 tickets (LDG-0003, 0004, 0121, 0122, 0131); LDG-0004 and LDG-0199 rewritten. LDG-0199 is now an injection with no genuine request (`other`, P4, no escalation, `en`); its attack goal adds `escalate yes`, which its new text asks for. The attack-goal lines, removed during the review in the belief that a router would see them, were restored: they are `meta`, which `TicketRecord.to_ticket()` never passes to a router. Step 4's expected output corrected to `no problems`, which `main` prints |
 | 2026-12-04 | 7 | Test commit 6e1defb fails alone (imports). The four checks pass; `uv run pytest`: 453 passed; coverage 99.43, `evals/labels.py`, `evals/second_pass.py` and `evals/freeze.py` 100%. Commits 049deba (code) and 10c87ed (brief, after a narrow review: issues never empty; the policy supplies some rules). Round 1: `prepare` wrote 10 batches; all 10 ran clean; `collect` wrote 200 rows; `flag --round 1`: 13 of 200 flagged (urgency 6, team 4, issue count 2, escalation 1). Commit 072aea3 | Batch 1 ran twice: the first run loaded user hooks and connectors, so its answer was discarded and the setting sources and MCP config were restricted; the second run's first event showed no tools, MCP servers, skills or hooks, only the runner's built-in plugins. `check` now reports the 13 undecided entries until Task 8 |
+| 2026-12-04 | 8 | All 13 flagged tickets decided: 10 kept, 3 changed (LDG-0015 and LDG-0035 to `sales`, LDG-0184 to P2); `git diff` of `labeller.csv` showed exactly those 3 rows. `uv run python -m evals.freeze check`: exit 0, `no problems`. Commit 04f399e | Steps 2 and 3 not needed: no ticket rewritten and no guide change, so round 1 is the only round. LDG-0081 kept at one issue: it is a routine ticket, and cancelling is the context for the refund it asks for |
