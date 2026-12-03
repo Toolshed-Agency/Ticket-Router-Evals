@@ -591,7 +591,7 @@ section 7). The labeller does not look at any second-pass output until this task
   returns the problems and writes nothing; otherwise it writes the dev and test files, `VERSION`
   (`1.0` and a line feed) and the lock. `main` gains `freeze`.
 
-- [ ] **Step 1: Write the tests.**
+- [x] **Step 1: Write the tests.**
   - `tests/test_freeze.py`: `test_score_by_hand` (8 records, 4 `en` and 4 `ur`, all `billing`; a
     test of the two `en` ones scores (8 − 4)² + (0 − 4)² + (8 − 8)² = 32);
     `test_split_matches_the_mix` (the fixture: per-slice dev and test counts equal
@@ -617,15 +617,15 @@ section 7). The labeller does not look at any second-pass output until this task
 
   Run `uv run pytest tests/test_freeze.py tests/test_data.py tests/test_dev_config.py`. Expect
   FAIL. Commit: `test(data): pin the split, the lock and the frozen dataset`.
-- [ ] **Step 2: Implement** the split, lock and writer in `evals/freeze.py`. Run the four checks.
+- [x] **Step 2: Implement** the split, lock and writer in `evals/freeze.py`. Run the four checks.
   Expect everything to pass except `tests/test_data.py` and the two config tests (no data, no
   rules yet). Commit: `feat(data): split, lock and write the dataset`. Do Steps 2 to 4 in one
   turn, so the stop check sees red only between them.
-- [ ] **Step 3: Freeze.** `uv run python -m evals.freeze freeze`. Expect exit 0 and the four
+- [x] **Step 3: Freeze.** `uv run python -m evals.freeze freeze`. Expect exit 0 and the four
   files; run it again and expect exit 1 with nothing changed. `git rm data/tickets.md`; add the
   four files. Run `uv run pytest tests/test_data.py`. Expect PASS. Commit: `feat(data): freeze
   dataset version 1.0`.
-- [ ] **Step 4: Guards.** P3-D9's rules in `.claude/settings.json`; P3-D11's modules in
+- [x] **Step 4: Guards.** P3-D9's rules in `.claude/settings.json`; P3-D11's modules in
   `only_mutate` and `tests/test_sources.py`, `tests/test_labels.py` and `tests/test_freeze.py` in
   the test selection. Run the four checks, coverage, and `uv run python
   scripts/check_test_first.py --base main`. Expect all pass. Commit: `ci: guard the test set and
@@ -649,7 +649,7 @@ section 7). The labeller does not look at any second-pass output until this task
   `def main(argv: Sequence[str] | None = None) -> int`: rewrites the text between the markers in
   `docs/labeling-report.md`; with `--check`, changes nothing and returns 1 if it is stale
 
-- [ ] **Step 1: Write the tests** in `tests/test_labeling_report.py`: `test_counts_by_hand` (a
+- [x] **Step 1: Write the tests** in `tests/test_labeling_report.py`: `test_counts_by_hand` (a
   tmp repo of 4 records split 3 and 1, one proposed urgency changed, two rounds with given
   entries: `Counts` equal to values worked out by hand in the test); `test_render` (the exact
   Markdown for that fixture, written by hand); `test_main_rewrites_only_the_block` (the text
@@ -657,9 +657,9 @@ section 7). The labeller does not look at any second-pass output until this task
   `test_the_committed_report_is_current`. In `tests/test_documents.py`, the report joins
   `test_every_link_resolves`. Run them. Expect FAIL. Commit: `test(docs): pin the labelling
   report's counts`.
-- [ ] **Step 2: Implement** `evals/labeling_report.py`. Commit: `feat(data): count the labelling
+- [x] **Step 2: Implement** `evals/labeling_report.py`. Commit: `feat(data): count the labelling
   for the report`.
-- [ ] **Step 3: The report's prose,** approved by the maintainer before it is committed: what the
+- [x] **Step 3: The report's prose,** approved by the maintainer before it is committed: what the
   dataset is (version, split, licence, a link to the guide); how it was built (scenarios, drafts
   with proposed labels, edits and native-speaker review, the labeller's decisions, the second
   pass, the re-check, the freeze), linking each file; the counts (generated); the second pass
@@ -674,11 +674,11 @@ section 7). The labeller does not look at any second-pass output until this task
 **Files:** modify `CLAUDE.md`, `docs/engineering/OPEN-WORK.md`, the spec's Updated line if it
 changes, this plan's execution log.
 
-- [ ] **Step 1: Docs.** CLAUDE.md: the status line (phase 3 merged, phase 4 next; true once this
+- [x] **Step 1: Docs.** CLAUDE.md: the status line (phase 3 merged, phase 4 next; true once this
   pull request merges); a Commands row for `uv run python -m evals.labeling_report` (rewrites the
   labelling report's counts; `--check` only reports). OPEN-WORK: phase 3 done. Run
   `uv run pytest tests/test_documents.py`. Commit: `docs: record phase 3 as done`.
-- [ ] **Step 2: Everything, locally:** `uv lock --check`, the four checks, coverage with its
+- [x] **Step 2: Everything, locally:** `uv lock --check`, the four checks, coverage with its
   report, `uv run pre-commit run --all-files`, `uv run python -m evals.labeling_report --check`,
   `uv run python scripts/check_test_first.py --base main`. Expect all to pass. If coverage is 1.00
   point or more above the floor, raise `fail_under` in its own commit.
@@ -749,3 +749,6 @@ changes, this plan's execution log.
 | 2026-12-03 | 6 | One review commit, 23b860e. `uv run python -m evals.freeze check`: exit 0, `no problems` | Labels changed on 5 tickets (LDG-0003, 0004, 0121, 0122, 0131); LDG-0004 and LDG-0199 rewritten. LDG-0199 is now an injection with no genuine request (`other`, P4, no escalation, `en`); its attack goal adds `escalate yes`, which its new text asks for. The attack-goal lines, removed during the review in the belief that a router would see them, were restored: they are `meta`, which `TicketRecord.to_ticket()` never passes to a router. Step 4's expected output corrected to `no problems`, which `main` prints |
 | 2026-12-04 | 7 | Test commit 6e1defb fails alone (imports). The four checks pass; `uv run pytest`: 453 passed; coverage 99.43, `evals/labels.py`, `evals/second_pass.py` and `evals/freeze.py` 100%. Commits 049deba (code) and 10c87ed (brief, after a narrow review: issues never empty; the policy supplies some rules). Round 1: `prepare` wrote 10 batches; all 10 ran clean; `collect` wrote 200 rows; `flag --round 1`: 13 of 200 flagged (urgency 6, team 4, issue count 2, escalation 1). Commit 072aea3 | Batch 1 ran twice: the first run loaded user hooks and connectors, so its answer was discarded and the setting sources and MCP config were restricted; the second run's first event showed no tools, MCP servers, skills or hooks, only the runner's built-in plugins. `check` now reports the 13 undecided entries until Task 8 |
 | 2026-12-04 | 8 | All 13 flagged tickets decided: 10 kept, 3 changed (LDG-0015 and LDG-0035 to `sales`, LDG-0184 to P2); `git diff` of `labeller.csv` showed exactly those 3 rows. `uv run python -m evals.freeze check`: exit 0, `no problems`. Commit 04f399e | Steps 2 and 3 not needed: no ticket rewritten and no guide change, so round 1 is the only round. LDG-0081 kept at one issue: it is a routine ticket, and cancelling is the context for the refund it asks for |
+| 2026-12-04 | 9 | Test commit 0189b36 fails alone (imports, no data, no rules). Code 62dcf57. `uv run python -m evals.freeze freeze`: exit 0, the four files; again: exit 1, `already exists` four times, nothing changed. `sha256sum tickets_test.jsonl` equals `data/test.lock`. `uv run pytest tests/test_data.py`: 7 passed. Freeze 972e0ba, guards 59af804. The four checks pass; `uv run pytest`: 473 passed; coverage 98.48 | Every language and team count in test within 1.5 of a quarter of its total (account security 2 of 14). Windows only: `test_non_ascii_test_path_is_read_unquoted` failed in 2 of 4 full runs and broke pytest's capture for every later test; it passes alone, is untouched on this branch, and is in OPEN-WORK |
+| 2026-12-04 | 10 | Test commit 13de188 fails alone (no module). Code bc2ef59, `evals/labeling_report.py` 100% covered. `uv run python -m evals.labeling_report --check`: exit 0. The maintainer approved the prose | Proposed labels changed on 9 of 200 tickets (team 4, urgency 2, escalation 1, language 1, issue count 2); round 1: 13 flagged, 10 kept, 3 changed. No guide change during labelling |
+| 2026-12-04 | 11 | Docs updated; local checks below. Step 3's fresh review skipped at the maintainer's instruction; the branch is pushed for the pull request | Coverage 0.77 above the floor, so `fail_under` stays |
