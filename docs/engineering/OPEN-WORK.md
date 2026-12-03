@@ -42,27 +42,26 @@ Everything still to do. Items leave this file when they ship. As of 2026-12-04.
       [plans/2026-12-01-phase-3-dataset.md](plans/2026-12-01-phase-3-dataset.md).
 - [x] Phase 3: dataset version 1.0 frozen (150 dev, 50 test, `data/test.lock`), the labelling
       report with generated counts, and the deny rules on the test set.
+- [x] Write the plan for phase 4 (the harness):
+      [plans/2026-12-04-phase-4-harness.md](plans/2026-12-04-phase-4-harness.md).
+- [x] Phase 4, Tasks 1 to 10: scoring, metrics and intervals; the results contract changes; the
+      Gemini adapter, cache, retries and model client; the run loop; `ticket-evals` (`run`,
+      `compare`, `rescore`, `validate-data`); optional tracing to Langfuse.
+- [ ] Phase 4, Task 11: a fresh review of the branch, its fixes, and the pull request.
 
 ## Follow-ups for later phases
 
-- Phase 4: `ticket-evals validate-data` wraps `evals.validate` and `evals.freeze.check_lock`.
-- Phase 4: add the metrics and scoring modules to `[tool.mutmut]` in `pyproject.toml`, and
-  Hypothesis properties for the metrics (M2-D5, M2-D6).
 - Phase 6 (moved from phase 4, P4-D3): the file format for re-run coverage verdicts after a gold
   `issues` correction (spec section 7, corrections), committed beside the runs it updates.
-- Phase 4: the parser for model answers rejects a JSON object that repeats a key before
-  validating it (`json.loads` keeps the last one silently), as the ticket loader already does.
-  Otherwise a sloppy answer is quietly repaired and schema validity is flattered.
-- Phase 4: results files record a bring-your-own ticket file's path relative to the repo, or its
-  name only, never an absolute local path, which could expose a username.
-- Phase 4: a bring-your-own file named `dev.jsonl` or `test.jsonl` gives the same run id as a
-  Ledgerly split run (P2-D4). Decided: file stems get a `file-` prefix (P4-D7).
+- Phase 6, with the judge: `ticket-evals run --no-judge`, the `issue_coverage` metric (P4-D9,
+  P4-D10) and the judge's metrics.
+- Phase 8: the CI eval gate reads `ticket-evals` exit codes: 3 means incomplete and resumable from
+  the cache (a daily quota, retries used up, `--max-cost` reached), not failed (P4-D13).
+- Phase 4 known pitfall: when a real daily-quota 429 from Gemini first appears, record its body as
+  a test fixture; the per-day check rests on the quota id seen only for the per-minute case.
 - Noted, not done: frozen models hold lists, so `issues.append()` still works on a frozen model.
   Tuples would make them immutable without changing the published JSON contract, so this can be
   changed later without breaking any file.
-- Phase 4: the HTTP client the provider adapters use (S4). Decided: `requests` (P4-D1).
-- Phase 4: a timeout on every model call, and retries with backoff on 429, 503, 504 and timeouts
-  (spec section 6).
 - Phase 5 plan, a sticky choice for Ajlal: v2 and v3 give the model written definitions of every
   team and urgency level, which restate the labelling guide (CLAUDE.md, "Writing rule
   documents", rule 1). Either the prompt's definitions are generated from the guide's tables, so

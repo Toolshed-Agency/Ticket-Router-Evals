@@ -491,22 +491,22 @@ test `tests/test_tracing.py`
 None]) -> Tracer | None`; `Tracer.ticket(ticket_id) -> ContextManager`, `Tracer.call(record:
 CallRecord, request: ModelRequest, response: ModelResponse)`, `Tracer.close()` (flush, 10 s)
 
-- [ ] **Step 1: Check uv** accepts `ticket-router-evals[tracing]` in the dev group (`uv lock`);
+- [x] **Step 1: Check uv** accepts `ticket-router-evals[tracing]` in the dev group (`uv lock`);
   if not, plan B in the Shaped list.
-- [ ] **Step 2: Tests**, with OpenTelemetry's in-memory exporter: none of the three variables
+- [x] **Step 2: Tests**, with OpenTelemetry's in-memory exporter: none of the three variables
   gives None and no message; one or two give None and a message naming the missing ones; all
   three give a tracer whose endpoint is `<base>/api/public/otel/v1/traces` with a basic auth
   header; one ticket span with a child span per call carrying `gen_ai.request.model`,
   `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, the purpose and `cached`; an
   exporter that raises never reaches the run; the API keys appear in no span attribute. Expect
   failures. Commit `test(harness): pin optional tracing`.
-- [ ] **Step 3: Implement;** the CLI imports `harness.tracing` only when a variable is set.
-- [ ] **Step 4: The four checks pass;** `.env.example` lists the three names, no values.
+- [x] **Step 3: Implement;** the CLI imports `harness.tracing` only when a variable is set.
+- [x] **Step 4: The four checks pass;** `.env.example` lists the three names, no values.
   Commit `feat(harness): add optional opentelemetry tracing`.
 
 ### Task 11: Docs, review, pull request
 
-- [ ] **Step 1:** `CLAUDE.md` Commands gains `ticket-evals run`, `compare`, `rescore`,
+- [x] **Step 1:** `CLAUDE.md` Commands gains `ticket-evals run`, `compare`, `rescore`,
   `validate-data`, `uv run --env-file .env`, `uv run pytest -m live`; the status line updated.
   OPEN-WORK: shipped phase 4 items removed; new follow-ups added (phase 8 uses exit code 3;
   phase 6 adds `--no-judge`, `issue_coverage` and the coverage re-run file). Raise `fail_under`
@@ -557,3 +557,5 @@ results file changes in this phase, so nothing else needs restoring.
 | 2026-12-04 | 7 | Latency formula broken once: `test_latency_leaves_out_retry_waits` failed, restored. `uv run coverage run -m pytest -q`: 654 passed, 1 deselected; total 99.64; `harness/runner.py` 100%. R1 red at 08b6768 (import error) | Tests drive the real model client over the fake transport and a shared fake clock |
 | 2026-12-04 | 8 | The `pii_leak` rescore check broken once: `test_rescore_finds_an_edited_leak` failed, restored. `uv run coverage run -m pytest -q`: 684 passed, 1 deselected; total 99.67; `evals/run.py`, `harness/compare.py` 100%. R1 red at 6ec6beb (import error) | `load_population` checks the test lock itself and raises `Refused`. `assemble` needs exactly one outcome per ticket, so `--limit` passes a cut-down population. `rescore` reports only the hash mismatch when the ticket file changed. The model client exposes its `price` |
 | 2026-12-04 | 9 | The `--confirm-test` guard broken once: `test_the_test_split_guards` failed, restored. `uv run coverage run -m pytest -q`: 714 passed, 1 deselected; total 99.70; `evals/cli.py` 100%. `uv run ticket-evals validate-data`: exit 0, 200 tickets (150 dev, 50 test). `uv run python scripts/check_test_first.py --base main`: 22 commits, 0 problems | The CI workflow test went into the test commit (it fails there), not a `Test-Change` commit. A results file that already exists (two runs in the same second) exits 1 and is never overwritten. `validate-data --data` checks the record format only |
+| 2026-12-04 | 10 | OpenTelemetry 1.45.3 uploaded 2026-12-01, under 7 days: pinned 1.45.2. `uv lock` accepts `ticket-router-evals[tracing]` in the dev group, so CI's `uv sync --locked` needs no `--all-extras`. `uv run coverage run -m pytest -q`: 734 passed, 1 deselected; total 99.71; `harness/tracing.py` 100%; `diff-cover` against `main`: 100%. R1 red at 70f1a4a (import error); `check_test_first.py --base main`: 25 commits, 0 problems | `Tracer.call` also takes `provider` and `model` as keywords: the call record and request do not hold the model id `gen_ai.request.model` needs. Spans carry ids, model, tokens, purpose, cached, latency and cost, never ticket text or a key. A `BatchSpanProcessor` on the tracer's own provider sends spans in the background; `close` flushes for at most 10 s and swallows any error. The dev-group exact-pin test now lets the project's own extra through and pins the extra's two packages at one version (`Test-Change`) |
+| 2026-12-04 | 11 | Step 1: `fail_under` raised from 97.71 to 99.00 (total 99.71; the notice is due at 1.00 point above) | CLAUDE.md status and commands, OPEN-WORK updated. Steps 2 and 3 are session F |
