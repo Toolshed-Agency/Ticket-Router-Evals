@@ -90,8 +90,8 @@ fail_under = 97.71
 
 [tool.mutmut]
 # Weekly mutation report on Linux (M2-D5): the modules that could corrupt gold labels, the
-# test-set lock or results files, and the dataset modules (P3-D11). Phase 4 adds metrics and
-# scoring.
+# test-set lock or results files, the dataset modules (P3-D11), and the metrics and scoring
+# (P4-D17).
 source_paths = ["harness", "router", "evals"]
 only_mutate = [
     "evals/dataset.py",
@@ -100,6 +100,10 @@ only_mutate = [
     "evals/labels.py",
     "evals/freeze.py",
     "harness/results.py",
+    "harness/stats.py",
+    "harness/pii.py",
+    "evals/scoring.py",
+    "evals/metrics.py",
 ]
 pytest_add_cli_args_test_selection = [
     "tests/test_dataset.py",
@@ -109,6 +113,11 @@ pytest_add_cli_args_test_selection = [
     "tests/test_labels.py",
     "tests/test_freeze.py",
     "tests/test_results.py",
+    "tests/test_stats.py",
+    "tests/test_pii.py",
+    "tests/test_scoring.py",
+    "tests/test_metrics.py",
+    "tests/test_metrics_properties.py",
 ]
 
 [tool.pyright]

@@ -175,7 +175,9 @@ def test_cost_not_recorded() -> None:
 
 def test_unknown_ticket_refused() -> None:
     stray = make_result(
-        Case("T99", "routine", "en", ("billing", "P3", False), None, False), 1.0, 0.0
+        Case("T99", "routine", "en", ("billing", "P3", False), None, False, valid_first_try=False),
+        1.0,
+        0.0,
     )
     with pytest.raises(ValueError, match="T99"):
         aggregates(RECORDS, [*RESULTS, stray])
