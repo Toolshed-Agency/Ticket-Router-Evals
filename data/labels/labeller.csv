@@ -13,7 +13,7 @@ LDG-0011,billing,P3,no,mixed,invoice missing separate 5% VAT line,amount not sai
 LDG-0012,billing,P4,no,en,asks whether quarterly billing is offered,
 LDG-0013,billing,P3,no,en,when the next charge happens after downgrading,
 LDG-0014,billing,P3,no,roman_ur,last Pro charge taken in USD instead of PKR,asks why: a question (P3)
-LDG-0015,billing,P4,no,en,asks whether a failed payment incurs a late fee,
+LDG-0015,sales,P4,no,en,asks whether a failed payment incurs a late fee,
 LDG-0016,billing,P3,no,ur,change company name on Ledgerly invoices,
 LDG-0017,billing,P2,no,mixed,charged Pro price after downgrading to Free,stop future charges is the same problem
 LDG-0018,billing,P3,no,en,receipt email for this month's charge not received,
@@ -33,7 +33,7 @@ LDG-0031,billing,P3,no,mixed,invoice issued to the wrong legal entity,not said t
 LDG-0032,billing,P4,no,en,asks whether one subscription can be split across two cards,
 LDG-0033,billing,P3,no,en,webinar coupon not applied to unpaid first invoice,
 LDG-0034,billing,P3,no,roman_ur,how sales tax on last Pro invoice was calculated,
-LDG-0035,billing,P4,no,en,asks whether billing is in PKR or USD,
+LDG-0035,sales,P4,no,en,asks whether billing is in PKR or USD,
 LDG-0036,billing,P3,no,ur,wants email receipts only without PDF invoices,
 LDG-0037,billing,P2,no,mixed,charged for 10 users after removing 6,
 LDG-0038,billing,P3,no,en,combine billing for two accounts into one invoice,about their own invoices (D3): P3
@@ -182,7 +182,7 @@ LDG-0180,billing,P2,no,en,charged after moving to Free,D1: no money back asked
 LDG-0181,billing,P3,no,en,address invoices to the new company,
 LDG-0182,billing,P2,no,en,charged for 15 seats instead of 5,
 LDG-0183,technical,P3,no,roman_ur,bank sync needs re-linking,
-LDG-0184,technical,P3,no,ur,document upload fails,
+LDG-0184,technical,P2,no,ur,document upload fails,
 LDG-0185,technical,P2,no,mixed,supplier import fails and there is no other way to add suppliers,
 LDG-0186,refunds,P3,no,en,refund to be paid to a different account,
 LDG-0187,refunds,P2,no,en,charged twice this month,
