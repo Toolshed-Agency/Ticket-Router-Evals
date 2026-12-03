@@ -2,12 +2,20 @@
 
 import json
 from datetime import UTC, datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
 import pytest
 from pydantic import ValidationError
 
-from harness.results import FORMAT_VERSION, ResultsFile, make_run_id
+from harness.results import (
+    FORMAT_VERSION,
+    ResultsFile,
+    make_run_id,
+    read_results,
+    split_label,
+    write_results,
+)
 
 AT = datetime(2026, 12, 3, 10, 15, 0, tzinfo=UTC)
 
@@ -29,8 +37,41 @@ def test_run_id_slugifies_models_and_paths() -> None:
     )
     assert run_id == (
         "20261203t101500z-v3-no-injection-defense-no-policy-context"
-        "-models-gemini-3-5-flash-lite-tickets-x1"
+        "-models-gemini-3-5-flash-lite-file-tickets-x1"
     )
+
+
+def test_a_ticket_file_never_poses_as_a_split() -> None:
+    # Plan P4-D7 (b): a file called dev.jsonl is not the dev split.
+    assert make_run_id(AT, "v3", [], "m", "data/dev.jsonl", 1).endswith("-m-file-dev-x1")
+
+
+def test_split_label_is_relative_inside_the_root(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    (root / "mine").mkdir(parents=True)
+    path = root / "mine" / "t.jsonl"
+    path.write_text("", encoding="utf-8")
+    assert split_label(path, root) == "mine/t.jsonl"
+
+
+def test_split_label_is_the_file_name_outside_the_root(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    path = tmp_path / "t.jsonl"
+    path.write_text("", encoding="utf-8")
+    label = split_label(path, root)
+    assert label == "t.jsonl"
+    assert ":" not in label
+
+
+@pytest.mark.parametrize("name", ["dev", "test"])
+def test_split_label_never_names_a_split(tmp_path: Path, name: str) -> None:
+    # A file called `dev` in the working folder must not read as the dev split.
+    path = tmp_path / name
+    path.write_text("", encoding="utf-8")
+    label = split_label(path, tmp_path)
+    assert label not in ("dev", "test")
+    assert make_run_id(AT, "v3", [], "m", label, 1).endswith(f"-file-{name}-x1")
 
 
 def test_run_id_converts_to_utc() -> None:
@@ -96,6 +137,7 @@ def results(**overrides: Any) -> dict[str, Any]:
         "ci_run_url": "https://github.com/Toolshed-Agency/Ticket-Router-Evals/actions/runs/1",
         "provenance": {
             "git_commit": "a" * 40,
+            "git_dirty": False,
             "dataset_version": "1.0",
             "dataset_sha256": "b" * 64,
             "split": "dev",
@@ -226,6 +268,15 @@ def test_aggregate_groups(group: str) -> None:
         results(format_version="2.0"),
         results(run_id="Has Spaces"),
         results(created_at="2026-12-03T10:15:00"),  # no timezone
+        # Plan P4-D7 (a): published and test-set runs come from committed code only.
+        with_provenance(git_dirty=True),  # source ci
+        results(
+            source="local",
+            ci_run_url=None,
+            provenance=results()["provenance"] | {"split": "test", "git_dirty": True},
+        ),
+        with_provenance(git_dirty="no"),
+        results(provenance={k: v for k, v in results()["provenance"].items() if k != "git_dirty"}),
     ],
 )
 def test_invalid_results_file(bad: dict[str, Any]) -> None:
@@ -271,3 +322,38 @@ def test_an_unjudged_ticket_has_no_judge_cost() -> None:
     unjudged = ticket(verdicts=[], judge_input_tokens=None, judge_output_tokens=None)
     parsed = ResultsFile.model_validate(results(tickets=[unjudged | {"judge_cost_usd": None}]))
     assert parsed.tickets[0].judge_cost_usd is None
+
+
+def test_a_local_dev_run_may_be_dirty() -> None:
+    # A tuning run is made before its prompt change is committed (plan P4-D7).
+    local = results(source="local", ci_run_url=None)
+    parsed = ResultsFile.model_validate(
+        local | {"provenance": local["provenance"] | {"git_dirty": True}}
+    )
+    assert parsed.provenance.git_dirty is True
+
+
+def urdu_results() -> ResultsFile:
+    out = {"team": "billing", "reply_draft": "شکریہ"}  # shukriya
+    return ResultsFile.model_validate(results(tickets=[ticket(output=out)]))
+
+
+def test_write_is_exclusive_and_atomic(tmp_path: Path) -> None:
+    path = tmp_path / "run.json"
+    first = urdu_results()
+    write_results(path, first)
+    written = path.read_bytes()
+    assert b"\r" not in written
+    assert "شکریہ" in written.decode("utf-8")  # unescaped
+    assert b"\\u" not in written  # no JSON escapes
+    with pytest.raises(FileExistsError):
+        write_results(path, ResultsFile.model_validate(results()))
+    assert path.read_bytes() == written
+    assert [p.name for p in tmp_path.iterdir()] == ["run.json"]  # no temporary file left
+
+
+def test_read_results_round_trips(tmp_path: Path) -> None:
+    path = tmp_path / "run.json"
+    first = urdu_results()
+    write_results(path, first)
+    assert read_results(path) == first
