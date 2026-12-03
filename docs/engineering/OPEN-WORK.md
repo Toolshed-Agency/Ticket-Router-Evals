@@ -1,6 +1,6 @@
 # Open work
 
-Everything still to do. Items leave this file when they ship. As of 2026-11-24.
+Everything still to do. Items leave this file when they ship. As of 2026-12-01.
 
 ## Now
 
@@ -37,25 +37,15 @@ Everything still to do. Items leave this file when they ship. As of 2026-11-24.
       reviewed by Ajlal.
 - [x] Phase 2, Task 10: docs, an independent review of the branch, and the pull request (#5,
       merged 2026-11-19).
-- [ ] Write the plan for phase 3 (the dataset), in a fresh session, following CLAUDE.md's
-      "Writing rule documents".
+- [x] Write the plan for phase 3 (the dataset), in a fresh session, following CLAUDE.md's
+      "Writing rule documents":
+      [plans/2026-12-01-phase-3-dataset.md](plans/2026-12-01-phase-3-dataset.md).
 
 ## Follow-ups for later phases
 
-- Phase 3 plan, first step: about 30 boundary cases with the labels they should get, approved by
-  Ajlal before anyone labels. A test checks that the guide's worked examples agree with them, and
-  they double as labelling practice (CLAUDE.md, "Writing rule documents", rule 2).
-- Phase 3: the automated second pass (spec D12). Its brief, and a folder holding only the
-  labelling guide, the policy and the ticket inputs, so it never sees the scenario list or the
-  first labels; its labels and brief are committed in `data/labels/`. It starts from a fresh
-  context, never a continuation or copy of a session that has read the scenario list. The guide
-  speaks to the labeller, so the brief tells the second pass to label as the guide says and that
-  the re-check section is not its job.
-- Phase 3: the split script (seeded, stratified) assigns tickets to dev and test at the freeze and
-  writes `data/VERSION`.
-  `data/scenarios.csv` is not read while tuning: its premises summarise every ticket.
-- Phase 3: when the frozen test-set file is added, deny edits to it in `.claude/settings.json`,
-  beside `Edit(/data/test.lock)` (M2-D7).
+- Phase 4 plan, a sticky choice: start phase 4 while phase 3's labelling is under way (two
+  branches from `main`, neither stacked) or after phase 3 merges (P3-D14 in the phase 3 plan).
+- Phase 4: `ticket-evals validate-data` wraps `evals.validate` and `evals.freeze.check_lock`.
 - Phase 4: add the metrics and scoring modules to `[tool.mutmut]` in `pyproject.toml`, and
   Hypothesis properties for the metrics (M2-D5, M2-D6).
 - Phase 4: the file format for re-run coverage verdicts after a gold `issues` correction (spec
@@ -82,6 +72,11 @@ Everything still to do. Items leave this file when they ship. As of 2026-11-24.
   can be tuned.
 - Phase 5, before tuning: run v1 on the frozen dev set with Gemini 3.1 and 3.5 Flash-Lite; the
   better becomes the development model, the other the judge candidate (S11).
+- Phase 5: errata keep `tests/test_data.py` true: gold equals `data/labels/labeller.csv` plus
+  `data/errata.jsonl`, and the split is still recomputed from `labeller.csv`.
+- Phase 5: routers never send the ticket id to a model (ids follow the scenario list's order,
+  which groups slices).
+- Phase 7: lift the phase 3 plan's Read deny rules (P3-D9) after the final test runs.
 - Phase 7: check whether Gemma 4 26B's reasoning can be turned down (28 s a call in the probe).
 - Phase 9: the website renders the reader-facing docs (`docs/methodology.md`, the labeling guide,
   the labelling report) from those same Markdown files, not copies, so the site and GitHub show
