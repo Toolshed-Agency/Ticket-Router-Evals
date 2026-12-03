@@ -48,21 +48,19 @@ Everything still to do. Items leave this file when they ship. As of 2026-12-04.
 - Phase 4: `ticket-evals validate-data` wraps `evals.validate` and `evals.freeze.check_lock`.
 - Phase 4: add the metrics and scoring modules to `[tool.mutmut]` in `pyproject.toml`, and
   Hypothesis properties for the metrics (M2-D5, M2-D6).
-- Phase 4: the file format for re-run coverage verdicts after a gold `issues` correction (spec
-  section 7, corrections), committed beside the runs it updates.
+- Phase 6 (moved from phase 4, P4-D3): the file format for re-run coverage verdicts after a gold
+  `issues` correction (spec section 7, corrections), committed beside the runs it updates.
 - Phase 4: the parser for model answers rejects a JSON object that repeats a key before
   validating it (`json.loads` keeps the last one silently), as the ticket loader already does.
   Otherwise a sloppy answer is quietly repaired and schema validity is flattered.
 - Phase 4: results files record a bring-your-own ticket file's path relative to the repo, or its
   name only, never an absolute local path, which could expose a username.
-- Phase 4 plan, a sticky choice for Ajlal: a bring-your-own file named `dev.jsonl` or
-  `test.jsonl` gives the same run id as a Ledgerly split run (P2-D4). Options include prefixing
-  file stems (for example `file-dev`). Provenance tells them apart either way.
+- Phase 4: a bring-your-own file named `dev.jsonl` or `test.jsonl` gives the same run id as a
+  Ledgerly split run (P2-D4). Decided: file stems get a `file-` prefix (P4-D7).
 - Noted, not done: frozen models hold lists, so `issues.append()` still works on a frozen model.
   Tuples would make them immutable without changing the published JSON contract, so this can be
   changed later without breaking any file.
-- Phase 4 plan: choose the HTTP client the provider adapters use (S4). It is a dependency, so it
-  comes with options and a recommendation.
+- Phase 4: the HTTP client the provider adapters use (S4). Decided: `requests` (P4-D1).
 - Phase 4: a timeout on every model call, and retries with backoff on 429, 503, 504 and timeouts
   (spec section 6).
 - Phase 5 plan, a sticky choice for Ajlal: v2 and v3 give the model written definitions of every

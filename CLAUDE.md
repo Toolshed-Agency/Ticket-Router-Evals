@@ -13,7 +13,8 @@ traceable to a committed results file. Credibility is the product. A number that
 in by hand or cannot be reproduced destroys it.
 
 Status as of 2026-12-04: phases 1, 2 and 3 (the dataset, version 1.0, frozen) and M2 (the dev
-checks) are done; phase 3 is in its pull request, and phase 4 is next. Phase 1 built the project, its checks and CI, and four of the five probes (the
+checks) are done and merged (phase 3 in pull request #9). Phase 4 (the harness) is in progress
+on `phase-4/harness`. Phase 1 built the project, its checks and CI, and four of the five probes (the
 Pages domain probe waits for the subdomain and a DNS record). Phase 2 added the contracts, the
 policy, the labelling guide, the scenario list and the rubric draft. The
 design spec is approved and updated with the probe results and the phase 2 contracts:
@@ -21,6 +22,7 @@ design spec is approved and updated with the probe results and the phase 2 contr
 Phase 1 plan: [docs/engineering/plans/2026-11-18-phase-1-foundation.md](docs/engineering/plans/2026-11-18-phase-1-foundation.md).
 Phase 2 plan: [docs/engineering/plans/2026-11-19-phase-2-contracts.md](docs/engineering/plans/2026-11-19-phase-2-contracts.md).
 Phase 3 plan: [docs/engineering/plans/2026-12-01-phase-3-dataset.md](docs/engineering/plans/2026-12-01-phase-3-dataset.md).
+Phase 4 plan: [docs/engineering/plans/2026-12-04-phase-4-harness.md](docs/engineering/plans/2026-12-04-phase-4-harness.md).
 See also [docs/engineering/OPEN-WORK.md](docs/engineering/OPEN-WORK.md).
 
 ## Non-negotiables
