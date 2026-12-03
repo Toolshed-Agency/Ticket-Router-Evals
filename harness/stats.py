@@ -8,8 +8,6 @@ percentile by linear interpolation between the closest ranks (numpy's default, a
 import math
 from collections.abc import Callable, Sequence
 
-_ITERATIONS = 100
-
 
 def _whole(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
@@ -25,15 +23,13 @@ def _cdf(log_choose: Sequence[float], k: int, p: float) -> float:
 def _bisect(rising: Callable[[float], float], target: float) -> float:
     """The p in (0, 1) where an increasing function of p reaches the target."""
     low, high = 0.0, 1.0
-    for _ in range(_ITERATIONS):
-        middle = (low + high) / 2
-        if middle in (low, high):
-            break
+    # Halve until the two ends are adjacent floats: always ends, and as exact as a float can be.
+    while (middle := (low + high) / 2) not in (low, high):
         if rising(middle) < target:
             low = middle
         else:
             high = middle
-    return (low + high) / 2
+    return middle
 
 
 def clopper_pearson(k: int, n: int, confidence: float = 0.95) -> tuple[float, float]:
