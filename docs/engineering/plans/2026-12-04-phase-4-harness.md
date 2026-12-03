@@ -416,14 +416,14 @@ str | None]])`; `run[T, O](router: Router[T, O], tickets: Sequence[tuple[str, T]
 int, dump: Callable[[O], dict[str, JsonValue]], progress: Callable[[str], None] = ...,
 clock: Callable[[], float] = time.perf_counter) -> list[Outcome]`
 
-- [ ] **Step 1: Tests**, with stub routers and a fake clock: `InvalidOutput("x")` gives
+- [x] **Step 1: Tests**, with stub routers and a fake clock: `InvalidOutput("x")` gives
   `raw_text` "x" and `valid_first_try` false; a `retry`-purpose call makes `valid_first_try`
   false even when valid; latency follows P4-D9 (wall 5,000 ms with 4,500 ms inside one call
   whose attempt took 1,200 gives 1,700); a router that never calls the client gets tokens and
   cost None; repeats 2..N run with `repeat_number` set and land in `repeats`, and cost and
   latency come from the first run only; `RunIncomplete` and any other exception propagate;
   `progress` receives ids only. Expect import errors. Commit `test(harness): pin the runner`.
-- [ ] **Step 2: Implement.** **Step 3: The four checks pass.** Commit `feat(harness): run a
+- [x] **Step 2: Implement.** **Step 3: The four checks pass.** Commit `feat(harness): run a
   router over tickets`.
 
 ### Task 8: A run, end to end; rescore; compare
@@ -442,7 +442,7 @@ none); `harness.compare.compare(a: ResultsFile, b: ResultsFile) -> str` (Markdow
 `ValueError` for different splits or dataset hashes. `router/prompts/fewshot_ids.txt` holds one
 id per line; blank lines and `#` comments are ignored; an id not in dev is an error
 
-- [ ] **Step 1: Tests.** `load_population`: `--data` with the fixture gives 12 records, a null
+- [x] **Step 1: Tests.** `load_population`: `--data` with the fixture gives 12 records, a null
   version and the file's SHA-256 (LF-normalised, as the lock); dev without `fewshot_ids.txt` is
   refused naming it; with it, those ids are left out. `assemble`: provenance holds the price
   entry, the settings by purpose, `git_dirty`, the split label; every ticket is scored;
@@ -451,7 +451,7 @@ id per line; blank lines and `#` comments are ignored; an id not in dev is an er
   changed ticket file returns the hash mismatch. `compare`: two runs differing on one ticket list
   that flip and each metric's change; different splits raise. Expect import errors. Commit
   `test(cli): pin run assembly, rescore and compare`.
-- [ ] **Step 2: Implement.** **Step 3: The four checks pass.** Commit `feat(cli): assemble,
+- [x] **Step 2: Implement.** **Step 3: The four checks pass.** Commit `feat(cli): assemble,
   rescore and compare runs`.
 
 ### Task 9: The `ticket-evals` command
@@ -463,7 +463,7 @@ the tests, spec section 11; a change to `tests/test_ci_workflow.py` for it carri
 client once and parses with `strict_json_object`)
 **Interfaces (produces):** `main(argv: Sequence[str] | None = None) -> int`
 
-- [ ] **Step 1: Tests**, in a temporary git repo (init, commit) holding the fixture, with the
+- [x] **Step 1: Tests**, in a temporary git repo (init, commit) holding the fixture, with the
   fake transport patched in and `GEMINI_API_KEY` set to a dummy: `run --router
   tests.fake_router:FakeRouter --model gemini-3.5-flash-lite --data tickets.jsonl` exits 0 and
   writes one `results/*.json` that `read_results` accepts, `source` local; a second identical
@@ -476,8 +476,8 @@ client once and parses with `strict_json_object`)
   is `ci` with the run URL; `validate-data` exits 0 on the real repo and 1 on a ticket file with
   a bad record; `rescore` exits 0 on a fresh file and 1 after an edit; `compare` prints the
   table. Expect import errors. Commit `test(cli): pin the ticket-evals command`.
-- [ ] **Step 2: Implement** per P4-D12 to P4-D14.
-- [ ] **Step 3: The four checks pass;** `uv run ticket-evals validate-data` exits 0 on the
+- [x] **Step 2: Implement** per P4-D12 to P4-D14.
+- [x] **Step 3: The four checks pass;** `uv run ticket-evals validate-data` exits 0 on the
   repo. Commit `feat(cli): add the ticket-evals command`.
 
 ### Task 10: Optional tracing
@@ -554,3 +554,6 @@ results file changes in this phase, so nothing else needs restoring.
 | 2026-12-04 | 4 | `uv run coverage run -m pytest -q`: 571 passed; total 99.57; `harness/results.py` 100%; `test_schemas_published` passes after `export_schemas`; R1 red at b21caac (import error) | `split_label` puts `./` before a relative path that is exactly `dev` or `test`, so a file with that name never reads as a split. `write_results` writes a temporary file beside the target and hard-links it in, which fails if the target exists |
 | 2026-12-04 | 5 | Live check: status 200, `responseJsonSchema` accepted, `modelVersion` `gemini-3.5-flash-lite`; `GET v1beta/models/...` lists both Flash-Lite ids. `uv run --env-file .env pytest -m live`: 1 passed. `uv run coverage run -m pytest -q`: 603 passed, 1 deselected. R1 red at b7ef648 (import error) | `types-requests` 2.33.0.20261030 (newest at least 7 days old). A blocked prompt's finish reason is `BLOCKED:<reason>`. An unreadable body is retried on 200 and on 5xx, fatal otherwise. The live reply's `usageMetadata` has no `thoughtsTokenCount` when the model does not think; it counts as 0 |
 | 2026-12-04 | 6 | Prices from Google's pricing page (paid, standard; `ai.google.dev/gemini-api/docs/pricing` now redirects to `aistudio.google.com/docs/pricing`): 3.5 Flash-Lite $0.30 input, $2.50 output per million tokens; 3.1 Flash-Lite $0.25, $1.50. `uv run coverage run -m pytest -q`: 643 passed, 1 deselected; total 99.64; every `harness/` module 100%. `uv run python scripts/check_test_first.py --base main`: 15 commits, 0 problems | `ModelClient` takes a `clock` too, so tests measure latency exactly. One purpose sent with two sets of settings is refused, so provenance never misreports them. The price entry must match the client's provider and model |
+| 2026-12-04 | 7 | Latency formula broken once: `test_latency_leaves_out_retry_waits` failed, restored. `uv run coverage run -m pytest -q`: 654 passed, 1 deselected; total 99.64; `harness/runner.py` 100%. R1 red at 08b6768 (import error) | Tests drive the real model client over the fake transport and a shared fake clock |
+| 2026-12-04 | 8 | The `pii_leak` rescore check broken once: `test_rescore_finds_an_edited_leak` failed, restored. `uv run coverage run -m pytest -q`: 684 passed, 1 deselected; total 99.67; `evals/run.py`, `harness/compare.py` 100%. R1 red at 6ec6beb (import error) | `load_population` checks the test lock itself and raises `Refused`. `assemble` needs exactly one outcome per ticket, so `--limit` passes a cut-down population. `rescore` reports only the hash mismatch when the ticket file changed. The model client exposes its `price` |
+| 2026-12-04 | 9 | The `--confirm-test` guard broken once: `test_the_test_split_guards` failed, restored. `uv run coverage run -m pytest -q`: 714 passed, 1 deselected; total 99.70; `evals/cli.py` 100%. `uv run ticket-evals validate-data`: exit 0, 200 tickets (150 dev, 50 test). `uv run python scripts/check_test_first.py --base main`: 22 commits, 0 problems | The CI workflow test went into the test commit (it fails there), not a `Test-Change` commit. A results file that already exists (two runs in the same second) exits 1 and is never overwritten. `validate-data --data` checks the record format only |
