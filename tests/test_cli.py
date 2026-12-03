@@ -4,14 +4,17 @@ the synthetic ticket file, with the fake transport in place of the network."""
 import json
 import shutil
 import subprocess
+import sys
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from evals import cli
 from evals.dataset import TicketRecord, load_tickets
+from harness import tracing
 from harness.results import ResultsFile, read_results
 from harness.transport import HttpResponse, RequestsTransport
 from tests import REPO_ROOT
@@ -20,6 +23,11 @@ from tests.fake_transport import FakeTransport, gemini_reply, google_error
 FIXTURE = Path(__file__).parent / "fixtures" / "tickets.jsonl"
 MODEL = "gemini-3.5-flash-lite"
 KEY = "dummy-key-not-real"
+LANGFUSE = {
+    "LANGFUSE_PUBLIC_KEY": "pk-lf-not-real",
+    "LANGFUSE_SECRET_KEY": "sk-lf-not-real",
+    "LANGFUSE_BASE_URL": "https://langfuse.example",
+}
 GITHUB = ("GITHUB_ACTIONS", "GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID")
 RUN = ["run", "--router", "tests.fake_router:FakeRouter", "--model", MODEL]
 ON_FILE = [*RUN, "--data", "tickets.jsonl"]
@@ -49,7 +57,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     git(tmp_path, "commit", "-q", "-m", "tickets")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("GEMINI_API_KEY", KEY)
-    for name in GITHUB:
+    for name in (*GITHUB, *LANGFUSE):
         monkeypatch.delenv(name, raising=False)
     clock = times()
     monkeypatch.setattr(cli, "now", lambda: next(clock))
@@ -153,6 +161,54 @@ def test_daily_quota_then_resume(repo: Path, monkeypatch: pytest.MonkeyPatch) ->
         r.id for r in records()[4:]
     ]
     assert len(written(repo)) == 1
+
+
+def trace_into(monkeypatch: pytest.MonkeyPatch) -> InMemorySpanExporter:
+    memory = InMemorySpanExporter()
+    monkeypatch.setattr(tracing, "otlp_exporter", lambda endpoint, headers: memory)
+    for name, value in LANGFUSE.items():
+        monkeypatch.setenv(name, value)
+    return memory
+
+
+def test_a_run_with_langfuse_set_is_traced(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    memory = trace_into(monkeypatch)
+    serve(monkeypatch, all_gold())
+    assert cli.main(ON_FILE) == 0
+    spans = memory.get_finished_spans()  # exported: the run closed the tracer
+    assert sum(s.name == "ticket" for s in spans) == len(records())
+    assert sum(s.name != "ticket" for s in spans) == len(records())
+    assert len(written(repo)) == 1
+
+
+def test_an_incomplete_traced_run_still_exports(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    memory = trace_into(monkeypatch)
+    serve(monkeypatch, [*all_gold()[:4], gemini_reply("daily_quota", 429)])
+    assert cli.main(ON_FILE) == 3
+    assert sum(s.name != "ticket" for s in memory.get_finished_spans()) == 4
+
+
+def test_half_set_langfuse_runs_untraced_with_a_message(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", LANGFUSE["LANGFUSE_PUBLIC_KEY"])
+    serve(monkeypatch, all_gold())
+    assert cli.main(ON_FILE) == 0
+    err = capsys.readouterr().err
+    assert "tracing off" in err
+    assert "LANGFUSE_SECRET_KEY" in err
+    assert len(written(repo)) == 1
+
+
+def test_without_langfuse_tracing_is_never_imported(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delitem(sys.modules, "harness.tracing")
+    serve(monkeypatch, all_gold())
+    assert cli.main(ON_FILE) == 0
+    assert "harness.tracing" not in sys.modules
 
 
 def test_a_fatal_provider_error_exits_1(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
