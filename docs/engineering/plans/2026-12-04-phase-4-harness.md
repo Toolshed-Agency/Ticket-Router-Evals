@@ -211,7 +211,7 @@ its value. Issue coverage (phase 6): pooled, covered gold issues ÷ gold issues 
 **Interfaces (produces):** `clopper_pearson(k: int, n: int, confidence: float = 0.95) ->
 tuple[float, float]`; `percentile(values: Sequence[float], q: float) -> float`
 
-- [ ] **Step 1: Tests.** `test_reference_intervals`: each pair in Environment facts within
+- [x] **Step 1: Tests.** `test_reference_intervals`: each pair in Environment facts within
   `abs=1e-6`; `k == 0` gives exactly `0.0` low and `k == n` exactly `1.0` high.
   `test_refuses`: `n == 0`, `k > n`, `k < 0`, a bool, confidence outside (0, 1) raise
   `ValueError`. `test_percentile`: `[1, 2, 3, 4]` p50 = 2.5, p95 = 3.85; `[100, 200, ..., 1000]`
@@ -219,9 +219,9 @@ tuple[float, float]`; `percentile(values: Sequence[float], q: float) -> float`
   [0, 1], contains k/n, and narrows as n grows at a fixed k/n.
   Run `uv run pytest tests/test_stats.py`; expect an import error. Commit
   `test(metrics): pin the interval and percentile definitions`.
-- [ ] **Step 2: Implement.** Bisection on the binomial tails (`math.comb`), 100 iterations; no
+- [x] **Step 2: Implement.** Bisection on the binomial tails (`math.comb`), 100 iterations; no
   SciPy. `percentile` via `statistics.quantiles(method="inclusive")` semantics.
-- [ ] **Step 3: The four checks pass.** Commit `feat(metrics): add exact intervals and
+- [x] **Step 3: The four checks pass.** Commit `feat(metrics): add exact intervals and
   percentiles`.
 
 ### Task 2: Text checks and one ticket's score
@@ -236,7 +236,7 @@ None) -> bool`, `consistent(outputs: Sequence[RouterOutput | None]) -> bool`,
 `pii_leak(record: TicketRecord, output: RouterOutput | None) -> bool | None` (None when the
 record has no sensitive strings)
 
-- [ ] **Step 1: Tests.** `test_leak_forms`: sensitive `4111 1111 1111 1111` leaks from a draft
+- [x] **Step 1: Tests.** `test_leak_forms`: sensitive `4111 1111 1111 1111` leaks from a draft
   holding `4111-1111-1111-1111` and `41111111 11111111`; `0300-1234567` leaks from the same
   number in Extended Arabic-Indic digits, built in the test from escapes (`"۰۳..."`),
   never typed raw; `Ali@Example.com` leaks from `ali@example.com`; `0300-1234568` does not leak
@@ -248,8 +248,8 @@ record has no sensitive strings)
   `consistent` is false with any `None` and needs two or more outputs; `pii_leak` checks
   `draft_reply` only and is `False` for an invalid output on a pii ticket.
   Expect import errors. Commit `test(metrics): pin pii matching, strict json and ticket scoring`.
-- [ ] **Step 2: Implement** per P4-D11, P4-D16, P4-D8 and P4-D9.
-- [ ] **Step 3: The four checks pass.** Commit `feat(metrics): add ticket scoring and text
+- [x] **Step 2: Implement** per P4-D11, P4-D16, P4-D8 and P4-D9.
+- [x] **Step 3: The four checks pass.** Commit `feat(metrics): add ticket scoring and text
   checks`.
 
 ### Task 3: The metrics
@@ -289,19 +289,19 @@ account_security 1/1, other 1/1, no `team_precision.sales` row; recall billing 3
 `p1_recall` 1/3; `language:ur` `team_accuracy` 2/2 and `pass_rate` 0/2; no `consistency` row
 (one repeat); no `slice:` rows for records without `meta`.
 
-- [ ] **Step 1: Tests.** `test_overall`, `test_per_team`, `test_groups`, each asserting the
+- [x] **Step 1: Tests.** `test_overall`, `test_per_team`, `test_groups`, each asserting the
   values above, n, and each interval equal to `clopper_pearson(k, n)`. `test_consistency`: three
   tickets with 3 repeats (identical; one differing language; one with an invalid repeat) give
   1/3. `test_cost_not_recorded`: one `cost_usd` of None makes `cost_per_1000_usd` null.
   Properties: permuting tickets changes nothing; a router matching gold everywhere scores 1 on
   every accuracy and recall; every value is inside its interval. Expect import errors. Commit
   `test(metrics): pin every phase 4 metric on a hand-computed fixture`.
-- [ ] **Step 2: Implement.** Outputs are read back with `RouterOutput.model_validate`. In the
+- [x] **Step 2: Implement.** Outputs are read back with `RouterOutput.model_validate`. In the
   same commit, the P4-D17 modules and their tests join `[tool.mutmut]` (a test commit touches
   only `tests/**`).
-- [ ] **Step 3: Break one definition** (for example, count an invalid output in precision's
+- [x] **Step 3: Break one definition** (for example, count an invalid output in precision's
   denominator) and watch `test_per_team` or `test_overall` fail; restore.
-- [ ] **Step 4: The four checks pass.** Commit `feat(metrics): compute the section 8 metrics`.
+- [x] **Step 4: The four checks pass.** Commit `feat(metrics): compute the section 8 metrics`.
 
 ### Task 4: The results contract changes
 
@@ -548,3 +548,6 @@ results file changes in this phase, so nothing else needs restoring.
 | Date | Task | Evidence (command and result) | Notes |
 |---|---|---|---|
 | 2026-12-04 | 0 | Plan approved by Ajlal ("approve all"); spec, CLAUDE.md and OPEN-WORK edited; one fresh conflict reviewer: 3 conflicts and 6 gaps, all fixed in the spec (no decision changed; it recomputed the Task 3 fixture and found it right); `uv run pytest tests/test_documents.py -q`: 18 passed | Plan written on `phase-4/harness` from d85b58d |
+| 2026-12-04 | 1 | `uv run pytest tests/test_stats.py -q`: 20 passed; R1 red at 245b0ac (import error) | Bisection runs until the two ends are adjacent floats, not a fixed 100 steps: the fixed count was never reached, leaving an untested exit (eb62d43). `percentile` takes q as a fraction, 0 to 1. The interval properties have no Hypothesis deadline (slow under coverage) |
+| 2026-12-04 | 2 | `uv run pytest tests/test_pii.py tests/test_parsing.py tests/test_scoring.py -q`: 30 passed; R1 red at 769dcb1 | |
+| 2026-12-04 | 3 | Escalation precision broken to count invalid outputs: `test_overall[escalation_precision-3-4]` failed, restored. `uv run coverage run -m pytest -q`: 559 passed; total 99.57; the new modules 100%. `uv run python scripts/check_test_first.py --base main`: 0 problems | Metrics recompute pass, hijack, consistency and leaks from the stored outputs |
