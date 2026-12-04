@@ -75,6 +75,8 @@ Everything still to do. Items leave this file when they ship. As of 2026-12-04.
   which groups slices).
 - Phase 7: lift the phase 3 plan's Read deny rules (P3-D9) after the final test runs.
 - Phase 7: check whether Gemma 4 26B's reasoning can be turned down (28 s a call in the probe).
+- Phase 6 or 9, `docs/methodology.md`: state that `rescore` accepts a ticket's cost within
+  1e-12 USD of its tokens times the price (P4-D20), and why.
 - Phase 9: the website renders the reader-facing docs (`docs/methodology.md`, the labeling guide,
   the labelling report) from those same Markdown files, not copies, so the site and GitHub show
   one source. No separate documentation site (MkDocs, Zensical): GitHub renders the engineering
