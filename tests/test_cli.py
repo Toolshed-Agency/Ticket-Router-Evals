@@ -469,3 +469,19 @@ def test_bad_numbers_are_usage_errors(
 def test_the_real_clock_and_transport() -> None:
     assert cli.now().tzinfo is UTC
     assert isinstance(cli.make_transport(), RequestsTransport)
+
+
+def test_max_cost_reaches_the_model_client(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Each reply costs (100 x 0.30 + 50 x 2.50) / 1e6 = 0.000155 USD; the second call could pass
+    # 0.0002, so it is never made and the run is incomplete.
+    fake = serve(monkeypatch, all_gold())
+    assert cli.main([*ON_FILE, "--max-cost", "0.0002"]) == 3
+    assert len(fake.sent) == 1
+    assert written(repo) == []
+
+
+def test_max_cost_must_be_a_number(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    serve(monkeypatch, [])
+    with pytest.raises(SystemExit) as exit_:
+        cli.main([*ON_FILE, "--max-cost", "lots"])
+    assert exit_.value.code == 2
