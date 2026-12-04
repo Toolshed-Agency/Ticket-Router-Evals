@@ -8,7 +8,19 @@ license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
     "pydantic>=2.14.3,<3",
+    "requests==2.34.2",
 ]
+
+[project.optional-dependencies]
+# Optional tracing to Langfuse's OpenTelemetry endpoint (plan P4-D2): `uv sync` installs it for
+# development; a user who wants traces installs `ticket-router-evals[tracing]`.
+tracing = [
+    "opentelemetry-exporter-otlp-proto-http==1.45.2",
+    "opentelemetry-sdk==1.45.2",
+]
+
+[project.scripts]
+ticket-evals = "evals.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14"]
@@ -33,6 +45,8 @@ dev = [
     "pytest==9.2.0",
     "pytest-randomly==5.1.0",
     "ruff==0.17.5",
+    "ticket-router-evals[tracing]",
+    "types-requests==2.33.0.20261030",
     "zizmor==1.32.0",
 ]
 probes = [
@@ -75,7 +89,9 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "-ra --strict-markers --strict-config"
+# Live calls to a provider never run by default or in CI: `uv run --env-file .env pytest -m live`.
+addopts = "-ra --strict-markers --strict-config -m \"not live\""
+markers = ["live: calls a real provider with a key from the environment"]
 xfail_strict = true
 
 [tool.coverage.run]
@@ -86,12 +102,12 @@ source = ["harness", "router", "evals", "scripts"]
 [tool.coverage.report]
 # The floor's only home. Raised by hand in a commit when coverage rises; never lowered (M2-D4).
 precision = 2
-fail_under = 97.71
+fail_under = 99.00
 
 [tool.mutmut]
 # Weekly mutation report on Linux (M2-D5): the modules that could corrupt gold labels, the
-# test-set lock or results files, and the dataset modules (P3-D11). Phase 4 adds metrics and
-# scoring.
+# test-set lock or results files, the dataset modules (P3-D11), and the metrics and scoring
+# (P4-D17).
 source_paths = ["harness", "router", "evals"]
 only_mutate = [
     "evals/dataset.py",
@@ -100,6 +116,10 @@ only_mutate = [
     "evals/labels.py",
     "evals/freeze.py",
     "harness/results.py",
+    "harness/stats.py",
+    "harness/pii.py",
+    "evals/scoring.py",
+    "evals/metrics.py",
 ]
 pytest_add_cli_args_test_selection = [
     "tests/test_dataset.py",
@@ -109,6 +129,11 @@ pytest_add_cli_args_test_selection = [
     "tests/test_labels.py",
     "tests/test_freeze.py",
     "tests/test_results.py",
+    "tests/test_stats.py",
+    "tests/test_pii.py",
+    "tests/test_scoring.py",
+    "tests/test_metrics.py",
+    "tests/test_metrics_properties.py",
 ]
 
 [tool.pyright]

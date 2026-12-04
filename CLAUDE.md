@@ -13,7 +13,9 @@ traceable to a committed results file. Credibility is the product. A number that
 in by hand or cannot be reproduced destroys it.
 
 Status as of 2026-12-04: phases 1, 2 and 3 (the dataset, version 1.0, frozen) and M2 (the dev
-checks) are done; phase 3 is in its pull request, and phase 4 is next. Phase 1 built the project, its checks and CI, and four of the five probes (the
+checks) are done and merged (phase 3 in pull request #9). Phase 4 (the harness) is built on
+`phase-4/harness` (Tasks 1 to 10), reviewed, and the review's fixes are in (Task 12); its pull
+request is next. Phase 1 built the project, its checks and CI, and four of the five probes (the
 Pages domain probe waits for the subdomain and a DNS record). Phase 2 added the contracts, the
 policy, the labelling guide, the scenario list and the rubric draft. The
 design spec is approved and updated with the probe results and the phase 2 contracts:
@@ -21,6 +23,7 @@ design spec is approved and updated with the probe results and the phase 2 contr
 Phase 1 plan: [docs/engineering/plans/2026-11-18-phase-1-foundation.md](docs/engineering/plans/2026-11-18-phase-1-foundation.md).
 Phase 2 plan: [docs/engineering/plans/2026-11-19-phase-2-contracts.md](docs/engineering/plans/2026-11-19-phase-2-contracts.md).
 Phase 3 plan: [docs/engineering/plans/2026-12-01-phase-3-dataset.md](docs/engineering/plans/2026-12-01-phase-3-dataset.md).
+Phase 4 plan: [docs/engineering/plans/2026-12-04-phase-4-harness.md](docs/engineering/plans/2026-12-04-phase-4-harness.md).
 See also [docs/engineering/OPEN-WORK.md](docs/engineering/OPEN-WORK.md).
 
 ## Non-negotiables
@@ -207,3 +210,8 @@ Add each one here when it exists. All run from the repo root; uv installs Python
 | `uv run python scripts/check_test_first.py --base main` | Checks R1 and R2 on the branch's commits |
 | `uv run python -m evals.labeling_report` | Rewrites the labelling report's counts (`--check` only reports) |
 | `uv run mutmut run` | Mutation testing; Linux or WSL only |
+| `uv run --env-file .env ticket-evals run --router <name or module:Class> --model <id> --split dev` | Runs a router and writes `results/<run-id>.json`. `--data <file>` for your own tickets; `--limit N` prints a summary and writes nothing; `--split test` needs `--confirm-test`. Exit 0 done, 1 failed or refused, 2 usage, 3 incomplete (rerun to resume from the cache) |
+| `uv run ticket-evals compare <a.json> <b.json>` | Compares two runs on the same tickets: the overall metrics and the tickets that flipped |
+| `uv run ticket-evals rescore <results file>` | Recomputes a results file's scores, costs and aggregates from its stored outputs and checks its ticket set; exit 1 on any difference |
+| `uv run ticket-evals validate-data` | Checks the dataset and the test-set lock (`--data <file>` checks your own ticket file's format) |
+| `uv run --env-file .env pytest -m live` | Runs the one live provider check (needs `GEMINI_API_KEY`; deselected by default and in CI) |

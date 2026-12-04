@@ -42,6 +42,8 @@ jobs:
       - run: uv run mypy
       - name: Tests with branch coverage
         run: uv run coverage run -m pytest
+      - name: The dataset's schema, values, mix and test lock (spec section 11)
+        run: uv run ticket-evals validate-data
       - name: Coverage at or above the floor (fail_under in pyproject.toml)
         run: uv run coverage report
       - run: uv run coverage xml
