@@ -9,6 +9,7 @@ import argparse
 import importlib
 import inspect
 import io
+import math
 import os
 import re
 import sys
@@ -65,6 +66,26 @@ def _switch(text: str) -> str:
     return name.strip()
 
 
+def _positive_int(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected a whole number, not {text!r}") from None
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be 1 or more, not {value}")
+    return value
+
+
+def _spend_limit(text: str) -> float:
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected an amount in USD, not {text!r}") from None
+    if not math.isfinite(value) or value <= 0:
+        raise argparse.ArgumentTypeError(f"must be above 0 USD, not {text}")
+    return value
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ticket-evals", description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -75,10 +96,14 @@ def _parser() -> argparse.ArgumentParser:
     where = p.add_mutually_exclusive_group(required=True)
     where.add_argument("--split", choices=("dev", "test"))
     where.add_argument("--data", type=Path, help="your own JSONL ticket file")
-    p.add_argument("--repeat", type=int, default=1, help="runs per ticket, for consistency")
+    p.add_argument(
+        "--repeat", type=_positive_int, default=1, help="runs per ticket, for consistency"
+    )
     p.add_argument("--switch", type=_switch, action="append", default=[], metavar="NAME=off")
-    p.add_argument("--limit", type=int, help="the first N tickets; prints, writes nothing")
-    p.add_argument("--max-cost", type=float, help="stop before spending more USD than this")
+    p.add_argument(
+        "--limit", type=_positive_int, help="the first N tickets; prints, writes nothing"
+    )
+    p.add_argument("--max-cost", type=_spend_limit, help="stop before spending more USD than this")
     p.add_argument("--confirm-test", action="store_true", help="needed for --split test")
 
     c = commands.add_parser("compare", help="compare two results files")
@@ -115,6 +140,9 @@ def _build_router(spec: str, client: ModelClient, switches_off: Sequence[str]) -
         raise Refused(f"--switch: this router has no switches ({spec})")
     else:
         router = cls(client, switches_off=frozenset(switches_off))
+    name = getattr(router, "name", None)
+    if not (isinstance(name, str) and name.strip()):
+        raise Refused(f"{spec}: the router needs a name, a non-empty string, for the results file")
     digest = getattr(router, "prompt_sha256", None)
     if digest is not None and not (isinstance(digest, str) and _SHA256.fullmatch(digest)):
         raise Refused(f"{spec}: prompt_sha256 must be 64 lower-case hex digits")
@@ -163,11 +191,12 @@ def _run(args: argparse.Namespace, root: Path) -> int:
         raise Refused("--split test runs once per final router and model: add --confirm-test")
     if args.split == "test" and args.limit is not None:
         raise Refused("--split test scores every ticket: --limit is not allowed")
-    if args.repeat < 1 or (args.limit is not None and args.limit < 1):
-        raise Refused("--repeat and --limit must be 1 or more")
     git = git_state(root)
     if args.split == "test" and git.dirty:
         raise Refused("--split test needs a clean tree: commit or stash your changes first")
+    url = _ci_run_url(os.environ)
+    if url and git.dirty:
+        raise Refused("a CI run needs a clean tree (P4-D7): commit the changes first")
     price = price_for(args.model)
     adapter_class, key_name = PROVIDERS[price.provider]
     key = os.environ.get(key_name, "")
@@ -190,7 +219,6 @@ def _run(args: argparse.Namespace, root: Path) -> int:
             tracer=tracer,
         )
         router = _build_router(args.router, client, args.switch)
-        url = _ci_run_url(os.environ)
         tickets = [(i, population.records[i].to_ticket()) for i in sorted(population.records)]
         outcomes = run(
             router,  # type: ignore[arg-type]  # checked by its behaviour: predict(Ticket) -> RouterOutput

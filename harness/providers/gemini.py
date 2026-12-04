@@ -50,7 +50,7 @@ class GeminiAdapter:
         except ValueError, TypeError, KeyError, AttributeError:
             text = response.body[:300].decode("utf-8", errors="replace")
             message = f"HTTP {response.status}: unreadable reply: {text}"
-            if response.status == 200 or response.status in RETRIED:
+            if response.status in (200, 429) or response.status in RETRIED:
                 return ProviderFailure("retry", None, message)
             return ProviderFailure("fatal", None, message)
 
