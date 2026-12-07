@@ -1,0 +1,18 @@
+Classify this customer support ticket for Ledgerly, an accounting software company.
+
+Reply with a JSON object with these fields:
+- team: billing, technical, sales, refunds, account_security or other
+- urgency: P1, P2, P3 or P4
+- escalate_to_human: true or false
+- issues: a list of the issues in the ticket
+- language: the language the customer wrote in: en, ur, roman_ur or mixed
+- draft_reply: a first reply to the customer
+- reasoning: one sentence on why you routed it this way
+
+Ticket
+Channel: {channel}
+Customer tier: {customer_tier}
+Tickets from this customer in the last 7 days: {prior_tickets_7d}
+Subject: {subject}
+Body:
+{body}

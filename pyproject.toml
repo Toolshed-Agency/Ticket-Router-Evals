@@ -107,7 +107,7 @@ fail_under = 99.00
 [tool.mutmut]
 # Weekly mutation report on Linux (M2-D5): the modules that could corrupt gold labels, the
 # test-set lock or results files, the dataset modules (P3-D11), and the metrics and scoring
-# (P4-D17).
+# (P4-D17), and v1's lenient parser, which decides schema validity (phase 5 plan).
 source_paths = ["harness", "router", "evals"]
 only_mutate = [
     "evals/dataset.py",
@@ -120,6 +120,7 @@ only_mutate = [
     "harness/pii.py",
     "evals/scoring.py",
     "evals/metrics.py",
+    "router/lenient.py",
 ]
 pytest_add_cli_args_test_selection = [
     "tests/test_dataset.py",
@@ -134,6 +135,7 @@ pytest_add_cli_args_test_selection = [
     "tests/test_scoring.py",
     "tests/test_metrics.py",
     "tests/test_metrics_properties.py",
+    "tests/test_lenient.py",
 ]
 
 [tool.pyright]

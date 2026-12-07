@@ -12,10 +12,11 @@ result visible.
 traceable to a committed results file. Credibility is the product. A number that is fudged, typed
 in by hand or cannot be reproduced destroys it.
 
-Status as of 2026-12-04: phases 1, 2 and 3 (the dataset, version 1.0, frozen) and M2 (the dev
-checks) are done and merged (phase 3 in pull request #9). Phase 4 (the harness) is built on
-`phase-4/harness` (Tasks 1 to 10), reviewed, and the review's fixes are in (Task 12); its pull
-request is next. Phase 1 built the project, its checks and CI, and four of the five probes (the
+Status as of 2026-12-07: phases 1, 2, 3 (the dataset, version 1.0, frozen) and 4 (the harness)
+and M2 (the dev checks) are done and merged (phase 4 in pull request #10). Phase 5 part 1 (the v1
+router, the few-shot list and the development model, `gemini-3.1-flash-lite`) is built on
+`phase-5/routers` and waits for its review and pull request; v2 and v3 are part 2, planned after
+it merges. Phase 1 built the project, its checks and CI, and four of the five probes (the
 Pages domain probe waits for the subdomain and a DNS record). Phase 2 added the contracts, the
 policy, the labelling guide, the scenario list and the rubric draft. The
 design spec is approved and updated with the probe results and the phase 2 contracts:
@@ -24,6 +25,7 @@ Phase 1 plan: [docs/engineering/plans/2026-11-18-phase-1-foundation.md](docs/eng
 Phase 2 plan: [docs/engineering/plans/2026-11-19-phase-2-contracts.md](docs/engineering/plans/2026-11-19-phase-2-contracts.md).
 Phase 3 plan: [docs/engineering/plans/2026-12-01-phase-3-dataset.md](docs/engineering/plans/2026-12-01-phase-3-dataset.md).
 Phase 4 plan: [docs/engineering/plans/2026-12-04-phase-4-harness.md](docs/engineering/plans/2026-12-04-phase-4-harness.md).
+Phase 5 plan (part 1, v1): [docs/engineering/plans/2026-12-07-phase-5-routers.md](docs/engineering/plans/2026-12-07-phase-5-routers.md).
 See also [docs/engineering/OPEN-WORK.md](docs/engineering/OPEN-WORK.md).
 
 ## Non-negotiables
