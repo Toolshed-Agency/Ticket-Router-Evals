@@ -1,0 +1,21 @@
+# The few-shot examples: 8 dev tickets that v2 and v3 show the model, and that every dev run
+# leaves out of its score (spec section 7; phase 5 plan, P5-D2). Changing this list bumps the
+# dataset version and needs a rescore and new runs. One id per line; the # line above each id
+# says what it shows.
+
+# routine, billing P2, en: a plain overcharge with an end-of-week deadline
+LDG-0001
+# routine, technical P4, roman_ur: a how-to question, the only P4
+LDG-0042
+# routine, refunds P3, ur: a prorated refund for a closing business, Urdu script, chat, no subject
+LDG-0076
+# routine, sales P3, mixed: an enterprise quote for sister companies, English and Roman Urdu
+LDG-0091
+# multi_issue, account_security P3, en: two issues; a security ticket is not always P1
+LDG-0118
+# angry_repeat, billing P2, escalated, roman_ur: fifth email, threat to leave; still billing
+LDG-0127
+# p1, technical P1, escalated, en: payroll salaries doubled after an update, bank file due
+LDG-0152
+# vague, other P3, escalated, mixed: "please call me" with no problem; urgent wording is not P1
+LDG-0165
