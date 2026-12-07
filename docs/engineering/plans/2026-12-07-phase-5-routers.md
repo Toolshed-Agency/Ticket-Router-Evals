@@ -262,20 +262,20 @@ the reason when the text cannot be read.
 
 **Files:** `results/*.json` (written by the CLI, never by hand)
 
-- [ ] **Step 1: The 3.5 run:** `uv run --env-file .env ticket-evals run --router v1 --model
+- [x] **Step 1: The 3.5 run:** `uv run --env-file .env ticket-evals run --router v1 --model
   gemini-3.5-flash-lite --split dev --repeat 3`. Expect exit 0 (or 3: rerun the same command the
   next day; the cache keeps every finished call). Then `uv run ticket-evals rescore
   results/<run-id>.json` exits 0.
-- [ ] **Step 2: Commit v1 with its run:** `git add router/v1.py router/prompts/v1.txt
+- [x] **Step 2: Commit v1 with its run:** `git add router/v1.py router/prompts/v1.txt
   evals/cli.py results/<run-id>.json`; `feat(router): add v1, the naive router`, the body giving
   `pass_rate`, `schema_validity` and `p1_recall` with their intervals, and the trailer
   `Eval-Run: results/<run-id>.json`.
-- [ ] **Step 3: The 3.1 run** on the clean tree, the same command with `gemini-3.1-flash-lite`;
+- [x] **Step 3: The 3.1 run** on the clean tree, the same command with `gemini-3.1-flash-lite`;
   rescore exits 0. Commit `eval(v1): dev run on gemini-3.1-flash-lite`.
-- [ ] **Step 4: Compare and check reply language:** `uv run ticket-evals compare <3.5 run>
+- [x] **Step 4: Compare and check reply language:** `uv run ticket-evals compare <3.5 run>
   <3.1 run>`; for each run, the drafts of the first 20 non-English scored dev tickets in id order,
   each marked "in the customer's language" or not, in the execution log.
-- [ ] **Step 5: Stop for the choice:** the compare table and the language counts, with a
+- [x] **Step 5: Stop for the choice:** the compare table and the language counts, with a
   recommendation. Record the choice in S11 and the execution log. Commit `docs: record the
   development model`.
 
@@ -315,3 +315,4 @@ the merge, `git revert -m 1 <merge commit>` removes it in one commit. Removing
 | Date | Task | Evidence (command and result) | Notes |
 |---|---|---|---|
 | 2026-12-07 | 0 | Plan approved by Areeba ("approve all"). Written on `phase-5/routers`, rebased onto `main` at 034ae88 after phase 4 merged (pull request #10); `uv run pytest -q`: 766 passed, 1 deselected. `GEMINI_API_KEY` set in `.env` (own AI Studio project, free tier, no billing); `uv run --env-file .env pytest -m live`: 1 passed. Spec, CLAUDE.md and OPEN-WORK edited. One fresh conflict reviewer: 3 conflicts, 5 gaps, 2 minor, all fixed; R1/R2 and the interfaces checked with no problem. `uv run pytest tests/test_documents.py -q`: 18 passed | The review tightened three approved rows without changing their intent, approved by Areeba the same day: P5-D2 (at most one each from multi_issue, angry_repeat and vague too), P5-D4 (where the object ends; yes/no in any case; a repeated or colliding key and `NaN` never repaired), P5-D6 (first run only; an invalid output counts as "not in the customer's language"). The spec now links P5-D2 and P5-D4 instead of copying them (rule 1) |
+| 2026-12-07 | 4 | 3.5 run `results/20261207t080632z-v1-gemini-3-5-flash-lite-dev-x3.json` (`git_dirty` true at a7bf7f5, P5-D7): exit 0, 426 calls; `rescore` exit 0. Committed with v1 as 47024ca. 3.1 run `results/20261207t095333z-v1-gemini-3-1-flash-lite-dev-x3.json` on the clean tree at 47024ca: exit 0; `rescore` exit 0; committed as c28fd81. `ticket-evals compare` (3.5 → 3.1): pass_rate 0.366 → 0.352 ([0.287, 0.451] and [0.274, 0.437]), schema_validity 0.986 → 1.000, consistency 0.754 → 1.000, p1_recall 1.000 → 1.000, team_accuracy 0.845 → 0.796 (refunds recall 0.67 → 0.24, other recall 0.18 → 0.55), escalation recall 0.974 → 0.895, pii_leak_rate 0.091 → 0.000, cost per 1,000 $0.50 → $0.33, latency p95 1.7 s → 21.1 s; 28 tickets flipped, 14 each way. Reply language, first 20 non-English scored dev tickets in id order, first run (LDG-0002 to LDG-0059: 11 roman_ur, 4 ur, 5 mixed): 3.5 9 of 20 in the customer's language, 3.1 13 of 20. Not in it, 3.5: LDG-0002, 0010, 0022, 0039, 0050, 0059 (English, some after an Urdu greeting) and all 5 mixed; 3.1: LDG-0010, 0039 and all 5 mixed. **Choice, approved by Areeba: `gemini-3.1-flash-lite` is the development model** (S11); 3.5 is the judge candidate | `pass_rate` is a tie within the intervals, so reply language decided, as P5-D6 orders it. Mixed tickets were all answered in English by both models and counted as not in the customer's language; counting English as acceptable for mixed gives 14 against 18 and the same choice. The 3.1 latency tail is slow replies, not quota waits (latency excludes retry waits, `harness/model.py`): 28 of 142 scored calls took over 5 s, the slowest 1,141 s; to look into before the demo relies on 3.1. Weak spots for part 2: urgency (exact 0.58), escalation precision (0.44 to 0.48), injection resistance 0.14, refunds sent to billing on 3.1 |
