@@ -54,8 +54,10 @@ Everything still to do. Items leave this file when they ship. As of 2026-12-07.
 - [x] Phase 5, part 1, Tasks 1 to 4: the few-shot list, the lenient parser, the v1 router, the
       dev runs on both Flash-Lite models and the development model choice
       (`gemini-3.1-flash-lite`; 3.5 is the judge candidate).
-- [ ] Phase 5, part 1, Task 5: a fresh review of the branch, its fixes, and the pull request.
-- [ ] Write the plan for phase 5, part 2 (v2 and v3), after part 1 is merged.
+- [x] Phase 5, part 1, Task 5: a fresh review of the branch, its fixes, and the pull request (#11,
+      merged 2026-12-07).
+- [ ] Write the plan for v2 (phase 5).
+- [ ] Write the plan for v3 (phase 5), after v2 is merged.
 
 ## Follow-ups for later phases
 
@@ -70,21 +72,26 @@ Everything still to do. Items leave this file when they ship. As of 2026-12-07.
 - Noted, not done: frozen models hold lists, so `issues.append()` still works on a frozen model.
   Tuples would make them immutable without changing the published JSON contract, so this can be
   changed later without breaking any file.
-- Phase 5 part 2 plan, a sticky choice for Ajlal: v2 and v3 give the model written definitions of every
-  team and urgency level, which restate the labelling guide (CLAUDE.md, "Writing rule
+- v2 plan, a sticky choice for Ajlal: v2 and v3 give the model written definitions of every team
+  and urgency level, which restate the labelling guide (CLAUDE.md, "Writing rule
   documents", rule 1). Either the prompt's definitions are generated from the guide's tables, so
   there is one source, or they are written for the prompt and tested only by the eval, so they
   can be tuned.
-- Phase 5 part 2: errata keep `tests/test_data.py` true: gold equals `data/labels/labeller.csv` plus
+- Phase 5, v2: errata keep `tests/test_data.py` true: gold equals `data/labels/labeller.csv` plus
   `data/errata.jsonl`, and the split is still recomputed from `labeller.csv`.
-- Phase 5 part 2: v2 and v3 never send the ticket id to a model (ids follow the scenario list's
+- Phase 5, v2 and v3: never send the ticket id to a model (ids follow the scenario list's
   order, which groups slices); v1 already does not (P5-D3).
-- Phase 5 part 2: v1's weak spots on dev, for v2 to aim at (phase 5 plan, execution log, Task
+- Phase 5, v2: v1's weak spots on dev, for v2 to aim at (phase 5 plan, execution log, Task
   4): exact urgency 0.58, escalation precision 0.44 to 0.48, `other` recall 0.18 to 0.55,
   injection resistance 0.14 (n=7), and on 3.1 refunds sent to billing (refunds recall 0.24).
 - Phase 6, the judge's reply-language criterion: decide whether an English draft is in the
   customer's language for a `mixed` ticket. Both models answered all 5 mixed tickets in the
   phase 5 hand check in English; the check counted that as not (execution log, Task 4).
+  Areeba ruled on 2026-12-07 that it counts as in the customer's language, which makes the hand
+  check 14 of 20 for 3.5 and 18 of 20 for 3.1, the same choice. The rubric's `matches_language`
+  says otherwise (for `mixed`, the language of the issue that decided the team), so the ruling
+  is applied to the phase 5 hand check only; whether the rubric changes is decided in phase 6,
+  boundary cases first.
 - Phase 9: `gemini-3.1-flash-lite` gave some very slow replies in the phase 5 dev run (28 of 142
   over 5 s, the slowest 1,141 s; latency excludes retry waits). Look into it, and set the
   demo's request timeout, before the demo relies on it.
