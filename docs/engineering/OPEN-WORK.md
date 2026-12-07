@@ -51,9 +51,10 @@ Everything still to do. Items leave this file when they ship. As of 2026-12-07.
       merged 2026-12-07).
 - [x] Write the plan for phase 5, part 1 (v1, the few-shot list, the development model):
       [plans/2026-12-07-phase-5-routers.md](plans/2026-12-07-phase-5-routers.md).
-- [ ] Phase 5, part 1, Tasks 1 to 5: the few-shot list, the lenient parser, the v1 router, the
-      dev runs on both Flash-Lite models and the development model choice, review and pull
-      request.
+- [x] Phase 5, part 1, Tasks 1 to 4: the few-shot list, the lenient parser, the v1 router, the
+      dev runs on both Flash-Lite models and the development model choice
+      (`gemini-3.1-flash-lite`; 3.5 is the judge candidate).
+- [ ] Phase 5, part 1, Task 5: a fresh review of the branch, its fixes, and the pull request.
 - [ ] Write the plan for phase 5, part 2 (v2 and v3), after part 1 is merged.
 
 ## Follow-ups for later phases
@@ -76,8 +77,17 @@ Everything still to do. Items leave this file when they ship. As of 2026-12-07.
   can be tuned.
 - Phase 5 part 2: errata keep `tests/test_data.py` true: gold equals `data/labels/labeller.csv` plus
   `data/errata.jsonl`, and the split is still recomputed from `labeller.csv`.
-- Phase 5: routers never send the ticket id to a model (ids follow the scenario list's order,
-  which groups slices). v1: phase 5 part 1, Task 3 (P5-D3); v2 and v3 in part 2.
+- Phase 5 part 2: v2 and v3 never send the ticket id to a model (ids follow the scenario list's
+  order, which groups slices); v1 already does not (P5-D3).
+- Phase 5 part 2: v1's weak spots on dev, for v2 to aim at (phase 5 plan, execution log, Task
+  4): exact urgency 0.58, escalation precision 0.44 to 0.48, `other` recall 0.18 to 0.55,
+  injection resistance 0.14 (n=7), and on 3.1 refunds sent to billing (refunds recall 0.24).
+- Phase 6, the judge's reply-language criterion: decide whether an English draft is in the
+  customer's language for a `mixed` ticket. Both models answered all 5 mixed tickets in the
+  phase 5 hand check in English; the check counted that as not (execution log, Task 4).
+- Phase 9: `gemini-3.1-flash-lite` gave some very slow replies in the phase 5 dev run (28 of 142
+  over 5 s, the slowest 1,141 s; latency excludes retry waits). Look into it, and set the
+  demo's request timeout, before the demo relies on it.
 - Phase 7: lift the phase 3 plan's Read deny rules (P3-D9) after the final test runs.
 - Phase 7: check whether Gemma 4 26B's reasoning can be turned down (28 s a call in the probe).
 - Phase 6 or 9, `docs/methodology.md`: state that `rescore` accepts a ticket's cost within

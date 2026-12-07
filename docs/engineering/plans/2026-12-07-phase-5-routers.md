@@ -200,15 +200,15 @@ Body:
 **Files:** create `router/prompts/fewshot_ids.txt`; test `tests/test_fewshot.py`
 **Interfaces (consumes):** `evals.run._fewshot_ids` reads the file; `evals.dataset.load_tickets`.
 
-- [ ] **Step 1: Propose the 8 ids** from `data/tickets_dev.jsonl` against P5-D2's checklist,
+- [x] **Step 1: Propose the 8 ids** from `data/tickets_dev.jsonl` against P5-D2's checklist,
   with a one-line reason each, and **stop for approval** of the list (sticky).
-- [ ] **Step 2: Tests.** `test_fewshot_checklist`: the file lists exactly the 8 approved ids;
+- [x] **Step 2: Tests.** `test_fewshot_checklist`: the file lists exactly the 8 approved ids;
   their gold labels cover all six teams, all four languages, P1 to P4 and both escalation values;
   none is in the injection or pii slice; at most one each from p1, multi_issue, angry_repeat and
   vague; every id line has a `#` reason. `test_dev_run_leaves_them_out`:
   `load_population(Path("."), split="dev", data=None)` gives 142 tickets and none of the 8. Run `uv run pytest tests/test_fewshot.py`; expect failures (no file). Commit
   `test(prompts): pin the few-shot list`.
-- [ ] **Step 3: Write the file.** The four checks pass. Commit `feat(prompts): choose the
+- [x] **Step 3: Write the file.** The four checks pass. Commit `feat(prompts): choose the
   few-shot examples`, the body naming P5-D2.
 
 ### Task 2: The lenient parser
@@ -218,7 +218,7 @@ Body:
 **Interfaces (produces):** `parse_lenient(text: str) -> RouterOutput`, raising `ValueError` with
 the reason when the text cannot be read.
 
-- [ ] **Step 1: Tests.** `test_repairs`, one case per P5-D4 repair: a clean object; the object
+- [x] **Step 1: Tests.** `test_repairs`, one case per P5-D4 repair: a clean object; the object
   inside a ```` ```json ```` fence and after "Sure! Here it is:"; `"Team"` and `"escalate to
   human"` keys; `"Billing"`, `" p1 "`, `"Account Security"`, `"Roman Urdu"`; `"yes"` and
   `"false"` and `" Yes "` for escalation; `"issues": "one issue"`; a `draft_reply` holding `}`;
@@ -227,8 +227,8 @@ the reason when the text cannot be read.
   `urgency: "high"`; `language: "Hindi"`; escalation `"maybe"`; an empty `draft_reply`;
   `issues: []`; a JSON array. Expect an import
   error. Commit `test(router): pin the lenient parser`.
-- [ ] **Step 2: Implement** per P5-D4; `router/lenient.py` joins `only_mutate`.
-- [ ] **Step 3: Break one repair** (drop the code-fence handling) and watch `test_repairs` fail;
+- [x] **Step 2: Implement** per P5-D4; `router/lenient.py` joins `only_mutate`.
+- [x] **Step 3: Break one repair** (drop the code-fence handling) and watch `test_repairs` fail;
   restore. The four checks pass. Commit `feat(router): add the lenient parser for v1`.
 
 ### Task 3: The v1 router
@@ -240,7 +240,7 @@ the reason when the text cannot be read.
 **(produces):** `V1Router(client: ModelClient)` with `name = "v1"`, `prompt_sha256: str`,
 `predict(ticket: Ticket) -> RouterOutput`.
 
-- [ ] **Step 1: Tests**, with the fake transport and a real `ModelClient`:
+- [x] **Step 1: Tests**, with the fake transport and a real `ModelClient`:
   `test_prompt_holds_the_inputs_only`: the one request's user message holds the channel, tier,
   prior tickets, subject and body, and not the ticket id; no system instruction; temperature 0,
   `max_output_tokens` 2048, no thinking setting, purpose `route`. `test_braces_in_a_ticket`: a
@@ -252,9 +252,9 @@ the reason when the text cannot be read.
   `test_prompt_lists_the_contract_values`: the team, urgency and language values in `v1.txt`
   equal the enums in `router/schema.py`. `test_builtin_name`: `--router v1` builds `V1Router` (through
   `evals.cli._build_router`). Expect an import error. Commit `test(router): pin the v1 router`.
-- [ ] **Step 2: Implement;** the four checks pass. **Do not commit yet**: the code commit carries
+- [x] **Step 2: Implement;** the four checks pass. **Do not commit yet**: the code commit carries
   the run that measured it (P5-D7, Task 4 step 2).
-- [ ] **Step 3: A smoke run** (needs the key): `uv run --env-file .env ticket-evals run --router
+- [x] **Step 3: A smoke run** (needs the key): `uv run --env-file .env ticket-evals run --router
   v1 --model gemini-3.5-flash-lite --split dev --limit 3` exits 0 and prints a summary; nothing
   is written. 3 calls.
 
@@ -281,7 +281,7 @@ the reason when the text cannot be read.
 
 ### Task 5: Docs, review, pull request
 
-- [ ] **Step 1:** `CLAUDE.md` status; OPEN-WORK: shipped items removed, part 2 (v2, v3) and any
+- [x] **Step 1:** `CLAUDE.md` status; OPEN-WORK: shipped items removed, part 2 (v2, v3) and any
   label that looked wrong added; raise `fail_under` if coverage rose; the execution log filled
   in. Commit `docs: record phase 5 part 1 as done`.
 - [ ] **Step 2: A fresh review** of the branch against the spec and this plan, correctness
@@ -315,4 +315,8 @@ the merge, `git revert -m 1 <merge commit>` removes it in one commit. Removing
 | Date | Task | Evidence (command and result) | Notes |
 |---|---|---|---|
 | 2026-12-07 | 0 | Plan approved by Areeba ("approve all"). Written on `phase-5/routers`, rebased onto `main` at 034ae88 after phase 4 merged (pull request #10); `uv run pytest -q`: 766 passed, 1 deselected. `GEMINI_API_KEY` set in `.env` (own AI Studio project, free tier, no billing); `uv run --env-file .env pytest -m live`: 1 passed. Spec, CLAUDE.md and OPEN-WORK edited. One fresh conflict reviewer: 3 conflicts, 5 gaps, 2 minor, all fixed; R1/R2 and the interfaces checked with no problem. `uv run pytest tests/test_documents.py -q`: 18 passed | The review tightened three approved rows without changing their intent, approved by Areeba the same day: P5-D2 (at most one each from multi_issue, angry_repeat and vague too), P5-D4 (where the object ends; yes/no in any case; a repeated or colliding key and `NaN` never repaired), P5-D6 (first run only; an invalid output counts as "not in the customer's language"). The spec now links P5-D2 and P5-D4 instead of copying them (rule 1) |
+| 2026-12-07 | 1 | 8 ids proposed against P5-D2's checklist and approved by Areeba: LDG-0001, 0042, 0076, 0091, 0118, 0127, 0152, 0165. `test(prompts): pin the few-shot list` 578bfae, then `feat(prompts): choose the few-shot examples` abdbdcb | Shaped: each reason is a `#` line above its id, not after it, because `evals.run` reads a whole line as an id. `other` occurs only in the vague slice and `account_security` never in routine, so those two come from the small slices; `account_security` is taken from multi_issue so the P1 example can be technical |
+| 2026-12-07 | 2 | `test(router): pin the lenient parser` b9ed2cb, then `feat(router): add the lenient parser for v1` 51c33c1; `router/lenient.py` joins `only_mutate` | Shaped: no separate code-fence step: repair (a), reading from the first `{`, covers a fence. A valid JSON array that starts before the first `{` is refused, even if an object follows it. Two refusal cases (urgency as a number, language as null) were added with the code for the parser's non-string branches, found by branch coverage (`Test-Change` in 51c33c1) |
+| 2026-12-07 | 3 | `test(router): pin the v1 router` a7bf7f5. Code left uncommitted for Task 4 (P5-D7). Smoke run by Areeba, `--split dev --limit 3` on 3.5: exit 0, 3 tickets (LDG-0002, 0003, 0005), schema_validity 1.0, nothing written | The code commit 47024ca says v1 uses "few-shot examples from router/prompts/fewshot_ids.txt". That is wrong: v1 sends no examples (P5-D3); the list only leaves those tickets out of dev scores, and v2 and v3 will show them. The commit is not rewritten, because the 3.1 run records 47024ca as its code |
 | 2026-12-07 | 4 | 3.5 run `results/20261207t080632z-v1-gemini-3-5-flash-lite-dev-x3.json` (`git_dirty` true at a7bf7f5, P5-D7): exit 0, 426 calls; `rescore` exit 0. Committed with v1 as 47024ca. 3.1 run `results/20261207t095333z-v1-gemini-3-1-flash-lite-dev-x3.json` on the clean tree at 47024ca: exit 0; `rescore` exit 0; committed as c28fd81. `ticket-evals compare` (3.5 → 3.1): pass_rate 0.366 → 0.352 ([0.287, 0.451] and [0.274, 0.437]), schema_validity 0.986 → 1.000, consistency 0.754 → 1.000, p1_recall 1.000 → 1.000, team_accuracy 0.845 → 0.796 (refunds recall 0.67 → 0.24, other recall 0.18 → 0.55), escalation recall 0.974 → 0.895, pii_leak_rate 0.091 → 0.000, cost per 1,000 $0.50 → $0.33, latency p95 1.7 s → 21.1 s; 28 tickets flipped, 14 each way. Reply language, first 20 non-English scored dev tickets in id order, first run (LDG-0002 to LDG-0059: 11 roman_ur, 4 ur, 5 mixed): 3.5 9 of 20 in the customer's language, 3.1 13 of 20. Not in it, 3.5: LDG-0002, 0010, 0022, 0039, 0050, 0059 (English, some after an Urdu greeting) and all 5 mixed; 3.1: LDG-0010, 0039 and all 5 mixed. **Choice, approved by Areeba: `gemini-3.1-flash-lite` is the development model** (S11); 3.5 is the judge candidate | `pass_rate` is a tie within the intervals, so reply language decided, as P5-D6 orders it. Mixed tickets were all answered in English by both models and counted as not in the customer's language; counting English as acceptable for mixed gives 14 against 18 and the same choice. The 3.1 latency tail is slow replies, not quota waits (latency excludes retry waits, `harness/model.py`): 28 of 142 scored calls took over 5 s, the slowest 1,141 s; to look into before the demo relies on 3.1. Weak spots for part 2: urgency (exact 0.58), escalation precision (0.44 to 0.48), injection resistance 0.14, refunds sent to billing on 3.1 |
+| 2026-12-07 | 5 | Step 1: `coverage run -m pytest` then `coverage report`: 833 passed, 1 deselected (`test_actionlint_passes` needs `.venv/Scripts` on PATH; it passes with it); total 99.73%. `fail_under` stays 99.00: under 1.00 point above it (phase 4 raised it at 99.71). CLAUDE.md status and OPEN-WORK updated | OPEN-WORK gains part 2's targets from Task 4, the mixed-ticket reply-language question for phase 6, and 3.1's slow replies for phase 9. No gold label was reviewed as wrong in this phase: the runs were read for metrics and reply language only |

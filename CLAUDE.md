@@ -14,8 +14,9 @@ in by hand or cannot be reproduced destroys it.
 
 Status as of 2026-12-07: phases 1, 2, 3 (the dataset, version 1.0, frozen) and 4 (the harness)
 and M2 (the dev checks) are done and merged (phase 4 in pull request #10). Phase 5 part 1 (the v1
-router, the few-shot list and the development model) is in progress on `phase-5/routers`; v2 and
-v3 are part 2, planned after it merges. Phase 1 built the project, its checks and CI, and four of the five probes (the
+router, the few-shot list and the development model, `gemini-3.1-flash-lite`) is built on
+`phase-5/routers` and waits for its review and pull request; v2 and v3 are part 2, planned after
+it merges. Phase 1 built the project, its checks and CI, and four of the five probes (the
 Pages domain probe waits for the subdomain and a DNS record). Phase 2 added the contracts, the
 policy, the labelling guide, the scenario list and the rubric draft. The
 design spec is approved and updated with the probe results and the phase 2 contracts:
