@@ -71,6 +71,13 @@ def test_checks_measure_coverage() -> None:
     assert re.search(r"diff-cover .*--fail-under=100", script)
 
 
+def test_checks_validate_the_dataset_after_the_tests() -> None:
+    # Spec section 11: the dataset's schema, values, mix and test lock, on every push.
+    steps = [step.get("run", "") for step in jobs(CI)["checks"]["steps"]]
+    validate = steps.index("uv run ticket-evals validate-data")
+    assert validate > steps.index("uv run coverage run -m pytest")
+
+
 def test_test_first_runs_on_pull_requests() -> None:
     job = jobs(CI)["test-first"]
     assert job["if"] == "github.event_name == 'pull_request'"

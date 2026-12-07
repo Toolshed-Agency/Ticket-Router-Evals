@@ -118,7 +118,7 @@
     },
     "Provenance": {
       "additionalProperties": false,
-      "description": "Everything needed to say exactly what was run. `dataset_version` is set exactly when\n`split` is `dev` or `test`; it is null for a run on your own ticket file.",
+      "description": "Everything needed to say exactly what was run. `dataset_version` is set exactly when\n`split` is `dev` or `test`; it is null for a run on your own ticket file. `fewshot_sha256`,\nthe hash of the few-shot id list a dev run left out, is set exactly when `split` is `dev`\n(plan P4-D19).",
       "properties": {
         "dataset_sha256": {
           "pattern": "^[0-9a-f]{64}$",
@@ -137,10 +137,26 @@
           ],
           "title": "Dataset Version"
         },
+        "fewshot_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Fewshot Sha256"
+        },
         "git_commit": {
           "pattern": "^[0-9a-f]{40}$",
           "title": "Git Commit",
           "type": "string"
+        },
+        "git_dirty": {
+          "title": "Git Dirty",
+          "type": "boolean"
         },
         "judge_model": {
           "anyOf": [
@@ -229,9 +245,11 @@
       },
       "required": [
         "git_commit",
+        "git_dirty",
         "dataset_version",
         "dataset_sha256",
         "split",
+        "fewshot_sha256",
         "router",
         "switches_off",
         "prompt_sha256",

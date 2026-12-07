@@ -23,7 +23,23 @@ def test_dev_tools_are_pinned_exactly() -> None:
     dev = pyproject()["dependency-groups"]["dev"]
     assert dev
     for entry in dev:
+        if entry == "ticket-router-evals[tracing]":  # the project's own extra, pinned below
+            continue
         assert re.fullmatch(r"[A-Za-z0-9_.-]+==\S+", entry), entry
+
+
+def test_the_tracing_extra_is_pinned_exactly_to_one_version() -> None:
+    tracing = pyproject()["project"]["optional-dependencies"]["tracing"]
+    assert sorted(re.sub(r"==.*", "", e) for e in tracing) == [
+        "opentelemetry-exporter-otlp-proto-http",
+        "opentelemetry-sdk",
+    ]
+    versions = set()
+    for entry in tracing:
+        match = re.fullmatch(r"[A-Za-z0-9_.-]+==(\S+)", entry)
+        assert match, entry
+        versions.add(match.group(1))
+    assert len(versions) == 1  # P4-D2: the two packages at the same version
 
 
 def test_coverage_is_branch_with_a_floor() -> None:

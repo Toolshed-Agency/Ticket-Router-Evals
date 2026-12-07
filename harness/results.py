@@ -6,10 +6,12 @@ criterion's name, so the format fits any routing task. Reproducing a number neve
 coverage mark is here, and the aggregates can be recomputed from them.
 """
 
+import os
 import re
+import tempfile
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
-from pathlib import PurePath
+from pathlib import Path, PurePath
 from typing import Annotated, Final, Literal, Self
 
 from pydantic import (
@@ -61,12 +63,16 @@ class PriceEntry(_Frozen):
 
 class Provenance(_Frozen):
     """Everything needed to say exactly what was run. `dataset_version` is set exactly when
-    `split` is `dev` or `test`; it is null for a run on your own ticket file."""
+    `split` is `dev` or `test`; it is null for a run on your own ticket file. `fewshot_sha256`,
+    the hash of the few-shot id list a dev run left out, is set exactly when `split` is `dev`
+    (plan P4-D19)."""
 
     git_commit: Annotated[str, Field(pattern=r"^[0-9a-f]{40}$")]
+    git_dirty: StrictBool  # uncommitted changes when the run started (plan P4-D7)
     dataset_version: Version | None
     dataset_sha256: Sha256
     split: Text  # "dev", "test", or the path of a user's own ticket file
+    fewshot_sha256: Sha256 | None
     router: Text
     switches_off: list[Text]
     prompt_sha256: Sha256 | None
@@ -81,6 +87,8 @@ class Provenance(_Frozen):
     def _split_has_a_version(self) -> Self:
         if (self.split in SPLITS) != (self.dataset_version is not None):
             raise ValueError("dataset_version is set exactly when split is dev or test")
+        if (self.split == "dev") != (self.fewshot_sha256 is not None):
+            raise ValueError("fewshot_sha256 is set exactly when split is dev")
         return self
 
 
@@ -198,7 +206,40 @@ class ResultsFile(_Frozen):
             self.provenance.judge_model is None or self.provenance.rubric_sha256 is None
         ):
             raise ValueError("judged tickets need judge_model and rubric_sha256 in provenance")
+        # Plan P4-D7: published and test-set numbers come from committed code only.
+        if self.provenance.git_dirty and (self.source == "ci" or self.provenance.split == "test"):
+            raise ValueError("a ci or test-split run needs a clean tree (git_dirty false)")
         return self
+
+
+def write_results(path: Path, results: ResultsFile) -> None:
+    """Write `results` to `path`, which must not exist: indented JSON, UTF-8 without escapes, LF.
+    The file appears whole or not at all: it is written beside `path` and then hard-linked in,
+    which fails if `path` already exists."""
+    text = results.model_dump_json(indent=2) + "\n"
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(text.encode("utf-8"))
+        os.link(tmp, path)
+    finally:
+        os.unlink(tmp)
+
+
+def read_results(path: Path) -> ResultsFile:
+    """Read and validate a results file."""
+    return ResultsFile.model_validate_json(path.read_bytes())
+
+
+def split_label(path: Path, root: Path) -> str:
+    """What a run on your own ticket file records as its split (plan P4-D7): the path relative
+    to `root` with forward slashes when inside it, else the file name only, so no absolute path
+    is published. A label that would read as a split name gets a `./` in front."""
+    try:
+        label = path.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        label = path.name
+    return f"./{label}" if label in SPLITS else label
 
 
 def _slug(text: str) -> str:
@@ -213,16 +254,18 @@ def make_run_id(
     split: str,
     repeat: int,
 ) -> str:
-    """`<utc time>-<router>[-no-<switch>...]-<model>-<split or file stem>-x<repeat>`, slugified."""
+    """`<utc time>-<router>[-no-<switch>...]-<model>-<split or file-<stem>>-x<repeat>`, slugified.
+    A ticket file's part starts `file-`, so `dev.jsonl` never reads as the dev split."""
     if created_at.tzinfo is None or created_at.utcoffset() is None:
         raise ValueError("created_at needs a timezone")
     if isinstance(repeat, bool) or repeat < 1:
         raise ValueError("repeat must be a whole number, at least 1")
     stamp = created_at.astimezone(UTC).strftime("%Y%m%dt%H%M%Sz")
-    where = split if split in ("dev", "test") else PurePath(split.replace("\\", "/")).stem
-    named = {"router": router, "model": model, "split": where, **{s: s for s in switches_off}}
+    stem = PurePath(split.replace("\\", "/")).stem
+    named = {"router": router, "model": model, "split": stem, **{s: s for s in switches_off}}
     empty = [name for name, text in named.items() if not _slug(text)]
     if empty:
         raise ValueError(f"nothing left after slugifying: {', '.join(empty)}")
+    where = split if split in SPLITS else f"file-{stem}"
     parts = [stamp, router, *(f"no-{s}" for s in sorted(switches_off)), model, where, f"x{repeat}"]
     return "-".join(map(_slug, parts))

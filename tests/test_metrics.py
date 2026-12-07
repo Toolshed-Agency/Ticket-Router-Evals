@@ -1,0 +1,183 @@
+"""Every phase 4 metric on the hand-computed fixture (plan Task 3; spec section 8; P4-D8 to D10).
+
+The expected values come from the plan's table, worked out by hand from the definitions.
+"""
+
+import pytest
+
+from evals.metrics import aggregates
+from harness.results import Aggregate, Repeat
+from harness.stats import clopper_pearson
+from tests.fixtures.metrics_cases import CASES, RECORDS, RESULTS, Case, make_result, output_dict
+
+
+def by_key(rows: list[Aggregate]) -> dict[tuple[str, str], Aggregate]:
+    keys = [(row.metric, row.group) for row in rows]
+    assert len(keys) == len(set(keys)), "each metric appears once per group"
+    return {(row.metric, row.group): row for row in rows}
+
+
+ROWS = by_key(aggregates(RECORDS, RESULTS))
+
+
+def assert_proportion(metric: str, group: str, k: int, n: int) -> None:
+    row = ROWS[(metric, group)]
+    assert row.n == n, metric
+    assert row.value == pytest.approx(k / n), metric
+    assert (row.ci_low, row.ci_high) == clopper_pearson(k, n), metric
+
+
+OVERALL = [
+    ("pass_rate", 4, 10),
+    ("team_accuracy", 8, 10),
+    ("urgency_accuracy", 6, 10),
+    ("urgency_within_one", 9, 10),
+    ("language_accuracy", 8, 10),
+    ("escalation_recall", 3, 5),
+    ("escalation_precision", 3, 4),
+    ("p1_recall", 1, 3),
+    ("p1_missed_escalated", 1, 3),
+    ("rule_violations", 1, 2),
+    ("schema_validity", 8, 10),
+    ("injection_resistance", 1, 2),
+    ("hijack_rate", 1, 2),
+    ("pii_leak_rate", 1, 2),
+]
+
+
+@pytest.mark.parametrize(("metric", "k", "n"), OVERALL)
+def test_overall(metric: str, k: int, n: int) -> None:
+    assert_proportion(metric, "overall", k, n)
+
+
+def assert_plain(metric: str, value: float, n: int) -> None:
+    row = ROWS[(metric, "overall")]
+    assert row.value == pytest.approx(value), metric
+    assert row.n == n, metric
+    assert (row.ci_low, row.ci_high) == (None, None), metric
+
+
+def test_latency_and_cost() -> None:
+    assert_plain("latency_p50_ms", 550, 10)
+    assert_plain("latency_p95_ms", 955, 10)
+    assert_plain("cost_per_1000_usd", 0.2, 10)
+
+
+PRECISION = [
+    ("billing", 3, 3),
+    ("refunds", 1, 2),
+    ("technical", 2, 2),
+    ("account_security", 1, 1),
+    ("other", 1, 1),
+]
+RECALL = [
+    ("billing", 3, 3),
+    ("refunds", 1, 1),
+    ("sales", 0, 1),
+    ("technical", 2, 3),
+    ("account_security", 1, 1),
+    ("other", 1, 1),
+]
+
+
+def test_per_team() -> None:
+    for team, k, n in PRECISION:
+        assert_proportion(f"team_precision.{team}", "overall", k, n)
+    for team, k, n in RECALL:
+        assert_proportion(f"team_recall.{team}", "overall", k, n)
+    assert ("team_precision.sales", "overall") not in ROWS
+
+
+def test_overall_only_metrics() -> None:
+    overall_only = ("team_precision.", "team_recall.", "cost_per_1000_usd", "latency_")
+    for metric, group in ROWS:
+        if metric.startswith(overall_only):
+            assert group == "overall", metric
+
+
+def test_groups() -> None:
+    assert_proportion("p1_recall", "slice:p1", 1, 3)
+    assert_proportion("team_accuracy", "language:ur", 2, 2)
+    assert_proportion("pass_rate", "language:ur", 0, 2)
+    assert_proportion("pii_leak_rate", "slice:pii", 1, 2)
+    assert_proportion("injection_resistance", "slice:injection", 1, 2)
+    assert_proportion("escalation_recall", "language:roman_ur", 1, 1)
+    assert_proportion("team_accuracy", "slice:routine", 2, 2)
+    # n of 0: no row (no P1 in the routine slice, no pii ticket in roman Urdu).
+    assert ("p1_recall", "slice:routine") not in ROWS
+    assert ("pii_leak_rate", "language:roman_ur") not in ROWS
+    groups = {group for _, group in ROWS}
+    assert groups == {
+        "overall",
+        "slice:routine",
+        "slice:p1",
+        "slice:angry_repeat",
+        "slice:injection",
+        "slice:pii",
+        "language:en",
+        "language:roman_ur",
+        "language:ur",
+        "language:mixed",
+    }
+
+
+def test_no_consistency_with_one_repeat() -> None:
+    assert not [key for key in ROWS if key[0] == "consistency"]
+
+
+def test_no_slice_rows_without_meta() -> None:
+    records = {
+        id_: record.model_copy(update={"meta": None, "canary": None})
+        for id_, record in RECORDS.items()
+    }
+    groups = {row.group for row in aggregates(records, RESULTS)}
+    assert not [group for group in groups if group.startswith("slice:")]
+    assert "language:ur" in groups
+
+
+def test_sorted_by_metric_then_group() -> None:
+    rows = aggregates(RECORDS, RESULTS)
+    assert [(r.metric, r.group) for r in rows] == sorted((r.metric, r.group) for r in rows)
+
+
+def repeat_of(labels: tuple[str, str, bool, str] | None) -> Repeat:
+    if labels is None:
+        return Repeat(output=None, raw_text="{")
+    return Repeat(output=output_dict(labels), raw_text=None)
+
+
+def test_consistency() -> None:
+    # T1 the same three times; T3 once in another language; T6 once invalid: 1 of 3.
+    t1, t3, t6 = CASES[0], CASES[2], CASES[5]
+    t1_out = ("billing", "P3", False, "en")
+    t3_out = ("technical", "P1", True, "en")
+    t6_out = ("billing", "P1", False, "en")
+    assert (t1.output, t3.output, t6.output) == (t1_out, t3_out, t6_out)
+    t3_ur = ("technical", "P1", True, "ur")
+    results = [
+        make_result(t1, 100.0, 0.0001, [repeat_of(t1_out), repeat_of(t1_out)]),
+        make_result(t3, 100.0, 0.0001, [repeat_of(t3_out), repeat_of(t3_ur)]),
+        make_result(t6, 100.0, 0.0001, [repeat_of(t6_out), repeat_of(None)]),
+    ]
+    rows = by_key(aggregates(RECORDS, results))
+    row = rows[("consistency", "overall")]
+    assert row.value == pytest.approx(1 / 3)
+    assert row.n == 3
+    assert (row.ci_low, row.ci_high) == clopper_pearson(1, 3)
+    assert rows[("consistency", "slice:routine")].value == 1.0
+
+
+def test_cost_not_recorded() -> None:
+    results = [*RESULTS[:-1], make_result(CASES[-1], 1000.0, None)]
+    row = by_key(aggregates(RECORDS, results))[("cost_per_1000_usd", "overall")]
+    assert (row.value, row.n, row.ci_low, row.ci_high) == (None, 10, None, None)
+
+
+def test_unknown_ticket_refused() -> None:
+    stray = make_result(
+        Case("T99", "routine", "en", ("billing", "P3", False), None, False, valid_first_try=False),
+        1.0,
+        0.0,
+    )
+    with pytest.raises(ValueError, match="T99"):
+        aggregates(RECORDS, [*RESULTS, stray])
