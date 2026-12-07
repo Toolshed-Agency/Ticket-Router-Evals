@@ -157,6 +157,8 @@ def test_repairs(text: str, expected: RouterOutput) -> None:
         pytest.param(_text(issues=[]), id="no issues"),
         pytest.param(_text(issues=""), id="issues empty string"),
         pytest.param(_text(team=["billing"]), id="team list"),
+        pytest.param(_text(urgency=1), id="urgency number"),
+        pytest.param(_text(language=None), id="language null"),
         pytest.param(f"[{CLEAN}]", id="array"),
         pytest.param(f"```json\n[{CLEAN}]\n```", id="array in fence"),
         pytest.param("", id="empty"),
