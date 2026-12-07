@@ -39,7 +39,7 @@ if TYPE_CHECKING:  # the tracing extra is optional
 from router.schema import RouterOutput
 
 # P4-D12: built-in router names, filled in by phase 5 (`v1`, `v2`, `v3`).
-BUILTIN_ROUTERS: Final[dict[str, str]] = {}
+BUILTIN_ROUTERS: Final[dict[str, str]] = {"v1": "router.v1:V1Router"}
 # Each provider's adapter and the environment variable holding its key.
 PROVIDERS: Final = {"gemini": (GeminiAdapter, "GEMINI_API_KEY")}
 RESULTS_DIR: Final = Path("results")
