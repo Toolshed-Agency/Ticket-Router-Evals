@@ -1,0 +1,98 @@
+# teams
+- billing: The customer's bill: explaining, changing or correcting a charge or a Ledgerly invoice, how a plan change is charged, downgrades, cancellations, payment methods. Examples: "Why was I charged PKR 4,500 this month?" · "Please update my card"
+- technical: The product: something not working, how to do something in it, what it can do, routine changes to users and roles, and requests for new features. Examples: "Bank sync stopped" · "How do I add a logo to invoices?" · "How do I invite my accountant?" · "Please add dark mode"
+- sales: Buying more: a higher plan, more seats, an add-on, Enterprise, a demo, and questions about what a plan includes or costs. Examples: "We want Enterprise for 12 users" · "Does Pro include the mobile app?"
+- refunds: Getting money back that was already paid. Examples: "I was charged twice" · "I cancelled yesterday, refund me"
+- account_security: Access going wrong or at risk, and data reaching the wrong person: passwords, two-factor, one person unable to log in, suspected unauthorised access, an email change the owner did not make, someone keeping access they should not have, another customer's data showing up. Examples: "Someone changed my password" · "2FA codes are not arriving" · "I can see another company's invoices"
+- other: Not about Ledgerly's product or billing, feedback with no request in it, or too vague to tell what is wanted. Examples: A partnership offer · "Great app, thank you" · "it is not working, fix it" with nothing else
+
+Billing or refunds? Ask: does the customer want money back?
+
+- Yes, money back: refunds. This includes a refund after cancelling, and wrong tax they want
+  paid back.
+- A duplicate charge is always refunds, even if the customer only says "I was charged twice":
+  the policy has the refunds team confirm every duplicate. Any other charge follows the question
+  above.
+- No, they want a charge explained, changed or corrected, or a credit on a later invoice:
+  billing.
+- If the customer does not ask for the money back, the ticket is billing.
+- Boundary: "VAT on my last invoice is wrong" is billing, because billing corrects a wrong tax
+  with a credit note. "VAT was wrong, return the extra money" is refunds, because they ask for
+  money back.
+
+Billing or sales? Ask: is the customer buying more?
+
+- Buying more, or asking what a plan includes or costs before buying: sales.
+- How their bill works: what they were charged and why, proration after a plan change, a
+  downgrade, a cancellation, a payment method: billing.
+- Boundary: "We want to move 12 users to Enterprise" is sales. "We upgraded mid-month; why is
+  the first charge lower than the full price?" is billing.
+
+Technical or sales? What the product can do ("Can Ledgerly export to Excel?") is technical.
+What a plan includes or costs ("Does Pro include the mobile app?") is sales.
+
+Technical or account security? Ask: is access going wrong or at risk, or is data reaching
+the wrong person?
+
+- Yes: passwords, two-factor, one person unable to log in, suspicious logins, an email change they did not make,
+  someone who kept access they should not have, another customer's data showing up:
+  account_security. "I forgot my password and the reset email never comes" is account security.
+- No: the product misbehaving once they are in, or a routine change to who has access
+  (inviting a user, removing one, changing a role or permission): technical.
+- Boundary: "I can log in but the dashboard is blank" is technical. "How do I remove a user
+  who left?" is technical; "a user who left is still logging in" is account_security.
+  Logging in failing for everyone, with no sign of a security problem, is an outage: technical.
+
+Several issues in one ticket: the primary owner.
+
+1. The ticket goes to the team that owns the most urgent issue.
+2. If two issues are equally urgent, it goes to the team owning the issue that blocks the
+   customer's work.
+3. If still tied, it goes to the team owning the first issue raised.
+
+List every issue in issues either way.
+
+Example: a UAE customer writes "Want to upgrade to Enterprise. Also, the VAT on my last payment
+was 15% instead of 5%." The wrong VAT is money taken in error (P2) and outranks buying the upgrade
+(P3), so the ticket goes to billing, with both issues listed.
+# urgency
+- P1: An outage, data loss or a security incident
+- P2: A problem that stops the customer's work with no workaround; money taken in error; or a security concern short of an incident, such as a phishing email nobody acted on
+- P3: A problem with a workaround; a "how do I" or "where is" question; a question or request about the customer's own charges, invoices or refunds; buying now
+- P4: A question about what Ledgerly offers, allows or plans; a feature request; feedback; an early sales enquiry
+
+Money taken in error (P2) means money already taken that should not have been: a duplicate
+charge, a charge after cancelling or after renewal was switched off, a charge to a card the
+customer removed, or the wrong price, number of seats or tax on a payment already made. An error on
+an invoice not yet paid is P3, and so is a payment the customer made by mistake (a year instead of
+a month): Ledgerly took it correctly.
+
+Take the customer's word for it. A customer who says a charge was wrong counts as money taken in
+error (P2), whether or not they turn out to be right. A customer who asks whether a charge is
+right is asking a question (P3).
+
+P3 or P4? Ask: does answering need someone to look at or change this customer's account, or
+are they in the middle of a task?
+
+- Yes: P3. "How do I export to Excel?" (a task under way). "Why is my invoice higher this
+  month?" (their account). "A quote for 12 Enterprise seats, please" (buying now).
+- No: P4. "Does Ledgerly support Hijri dates?" "Please add dark mode." "What does Enterprise
+  include?"
+- A "how do I" or "where is" question always counts as a task under way. A "does", "can" or "will
+  Ledgerly" question is P4.
+- "Can I…" about what the product can do is P4, unless the ticket says they are doing it now.
+  "Can I get a refund?" or "can I get my receipt?" is a request about their own account: P3.
+- A price for the customer's own account (more seats, an add-on) counts as buying now: P3.
+
+Things that never change urgency:
+- the customer's plan
+- how many times they wrote before
+- how angry they are
+
+Urgency is about impact, not about who is asking.
+
+Examples:
+- Charged twice: P2 (money taken in error).
+- "How do I export to Excel?": P3.
+- "Please add dark mode": P4.
+- "What does Enterprise include?": P4. "A quote for 12 Enterprise seats": P3.

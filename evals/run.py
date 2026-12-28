@@ -89,13 +89,14 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
+def read_fewshot_ids(path: Path) -> list[str]:
+    """The ids in the few-shot list, in its order; `#` lines and blank lines are skipped."""
+    lines = (line.strip() for line in path.read_text(encoding="utf-8-sig").splitlines())
+    return [line for line in lines if line and not line.startswith("#")]
+
+
 def _fewshot_ids(root: Path, dev: Mapping[str, TicketRecord]) -> set[str]:
-    path = root / FEWSHOT_IDS
-    ids: set[str] = set()
-    for line in path.read_text(encoding="utf-8-sig").splitlines():
-        text = line.strip()
-        if text and not text.startswith("#"):
-            ids.add(text)
+    ids = set(read_fewshot_ids(root / FEWSHOT_IDS))
     unknown = sorted(ids - dev.keys())
     if unknown:
         raise Refused(f"{FEWSHOT_IDS.as_posix()}: not in the dev split: {', '.join(unknown)}")
