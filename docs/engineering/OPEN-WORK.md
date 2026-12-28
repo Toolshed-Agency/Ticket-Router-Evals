@@ -1,6 +1,6 @@
 # Open work
 
-Everything still to do. Items leave this file when they ship. As of 2026-12-07.
+Everything still to do. Items leave this file when they ship. As of 2026-12-28.
 
 ## Now
 
@@ -56,8 +56,14 @@ Everything still to do. Items leave this file when they ship. As of 2026-12-07.
       (`gemini-3.1-flash-lite`; 3.5 is the judge candidate).
 - [x] Phase 5, part 1, Task 5: a fresh review of the branch, its fixes, and the pull request (#11,
       merged 2026-12-07).
-- [ ] Write the plan for v2 (phase 5).
-- [ ] Write the plan for v3 (phase 5), after v2 is merged.
+- [x] Write the plan for v2 (phase 5):
+      [plans/2026-12-28-phase-5-router-v2.md](plans/2026-12-28-phase-5-router-v2.md).
+- [ ] v2, Tasks 1 to 3: the live structured-output check, the definitions and examples, the v2
+      router.
+- [ ] v2, Tasks 4 to 6: the dev run, the comparison with v1, a fresh review and the pull request.
+- [ ] Write the plan for v3 (phase 5), after v2 is merged. It decides where the labelling guide's
+      escalation rules go: none of v3's five switches names them, and v1 got escalation wrong on
+      48 of 142 dev tickets on 3.1, 44 of them by escalating when it should not.
 
 ## Follow-ups for later phases
 
@@ -72,18 +78,15 @@ Everything still to do. Items leave this file when they ship. As of 2026-12-07.
 - Noted, not done: frozen models hold lists, so `issues.append()` still works on a frozen model.
   Tuples would make them immutable without changing the published JSON contract, so this can be
   changed later without breaking any file.
-- v2 plan, a sticky choice for Ajlal: v2 and v3 give the model written definitions of every team
-  and urgency level, which restate the labelling guide (CLAUDE.md, "Writing rule
-  documents", rule 1). Either the prompt's definitions are generated from the guide's tables, so
-  there is one source, or they are written for the prompt and tested only by the eval, so they
-  can be tuned.
-- Phase 5, v2: errata keep `tests/test_data.py` true: gold equals `data/labels/labeller.csv` plus
+- Dev label corrections, each with its own plan and pull request (P5-D18 in the v2 plan): errata
+  keep `tests/test_data.py` true: gold equals `data/labels/labeller.csv` plus
   `data/errata.jsonl`, and the split is still recomputed from `labeller.csv`.
-- Phase 5, v2 and v3: never send the ticket id to a model (ids follow the scenario list's
-  order, which groups slices); v1 already does not (P5-D3).
-- Phase 5, v2: v1's weak spots on dev, for v2 to aim at (phase 5 plan, execution log, Task
-  4): exact urgency 0.58, escalation precision 0.44 to 0.48, `other` recall 0.18 to 0.55,
-  injection resistance 0.14 (n=7), and on 3.1 refunds sent to billing (refunds recall 0.24).
+- Phase 5, v3: never send the ticket id to a model (ids follow the scenario list's order, which
+  groups slices); v1 does not (P5-D3), and v2 is covered by its plan's Task 3.
+- Phase 5, v2 and v3: v1's weak spots on dev, checked one by one against v2 in the v2 plan's
+  Task 5 (phase 5 plan, execution log, Task 4): exact urgency 0.58, escalation precision 0.44
+  to 0.48, `other` recall 0.18 to 0.55, injection resistance 0.14 (n=7), and on 3.1 refunds sent
+  to billing (refunds recall 0.24).
 - Phase 6, the judge's reply-language criterion: decide whether an English draft is in the
   customer's language for a `mixed` ticket. Both models answered all 5 mixed tickets in the
   phase 5 hand check in English; the check counted that as not (execution log, Task 4).
