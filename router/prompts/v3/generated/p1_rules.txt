@@ -1,0 +1,25 @@
+P1, the boundary that matters most. A ticket is P1 when it is one of these three:
+
+- An outage: a core function does not work at all for the whole account, and the ticket says
+  why it cannot wait: a deadline today or tomorrow, month-end close, payroll day. Core functions
+  are creating and sending invoices, bank sync, logging in, and the reports needed to file tax.
+  "No invoice will generate since this morning, and it's month-end close" is P1.
+- Data loss: records gone or changed by Ledgerly itself, for example after an update, not by
+  something the customer did. Restoring records the customer deleted is P3, or P2 if it stops
+  their work with no workaround. It is never data loss.
+- A security incident: someone else got into the account or may have (a password changed by
+  someone else; logins from an unknown device; details entered on a fake Ledgerly page; a person
+  who should no longer have access signing in, such as a former employee), or one customer's data
+  shown to another.
+
+P2, not P1:
+- the same failure with no deadline in the ticket: "No invoice will generate since yesterday",
+  and nothing more, is P2
+- one person locked out while the account works for everyone else
+- a phishing email reported before anyone entered details (also escalate: a security concern)
+- A login the owner believes was someone allowed in, but wants checked, is a security concern: P2.
+- A forgotten password is P3 while the reset link works; a reset email that never arrives leaves
+  no workaround: P2.
+
+Not P1 or P2: one feature broken with a workaround. "The PDF button does nothing, but I can
+print from the browser" is P3. A frightening tone does not make a ticket P1; the facts do.

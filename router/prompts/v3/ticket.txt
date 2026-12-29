@@ -1,0 +1,8 @@
+Channel: {channel}
+Customer tier: {customer_tier}
+Tickets from this customer in the last 7 days: {prior_tickets_7d}
+<ticket>
+Subject: {subject}
+Body:
+{body}
+</ticket>

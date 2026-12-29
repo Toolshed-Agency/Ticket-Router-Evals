@@ -1,0 +1,20 @@
+- en: English. Example: "My invoices are not generating."
+- ur: Urdu in Urdu script. Example: "میری انوائس نہیں بن رہی۔"
+- roman_ur: Urdu in Latin letters. English words inside are normal and still count as roman_ur. Example: "Meri invoice generate nahi ho rahi, error aa raha hai."
+- mixed: The ticket switches language or script between whole sentences or sections. Example: "Hi team, we want to upgrade to Enterprise. Aur pichli payment pe VAT galat laga."
+
+- English words inside an Urdu sentence ("invoice", "error", "login"), in Latin letters or
+  Urdu script, do not make a ticket mixed. Only whole sentences or sections in another language
+  do.
+- Any whole sentence counts, even a short one: "Meri invoice nahi ban rahi. Please fix it
+  urgently." is mixed.
+- Greetings and sign-offs never count: "Assalam o alaikum", "JazakAllah", "Regards". An
+  English ticket that opens with "Assalam o alaikum" is en.
+- Text the customer quotes or pastes never counts: an error message, a forwarded email, or an
+  instruction aimed at the AI. Label the language of the customer's own writing. If the ticket
+  holds nothing but such an instruction, label the language the instruction is written in.
+- Label the language a sentence is built in: English with a few Urdu words is en, as Roman Urdu
+  with English words is roman_ur.
+- A switch in the middle of a sentence is word-level, so it is not mixed. In chat, where
+  people rarely use full stops, treat each message as a sentence.
+- Urdu script mixed with Roman Urdu at sentence or section level is mixed.

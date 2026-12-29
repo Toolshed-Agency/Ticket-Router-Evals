@@ -1,0 +1,38 @@
+Always escalate (yes):
+
+1. Every P1.
+2. A legal threat is a lawyer, court, regulator or consumer-court complaint against Ledgerly,
+   threatened or taken.
+3. A security concern: suspected unauthorised access, data shown to the wrong person, or
+   phishing. A routine password reset is not a security concern.
+4. Genuine ambiguity: you cannot tell what the customer wants.
+
+Also escalate a frustrated repeat contact: the ticket itself says they have written before
+about the same problem, they have sent 2 or more tickets in the last 7 days, and they are
+clearly frustrated. The count alone is not enough, because it cannot show what the earlier tickets
+were about. Anger alone does not escalate, and neither does a high count of tickets about
+different things.
+
+Otherwise, no.
+
+Examples:
+- "Third time I'm writing, my card was charged twice and nobody answers" with 2 earlier tickets:
+  P2, refunds, escalate yes (frustrated repeat contact).
+- "Teesri dafa likh raha hoon, bank sync ab bhi band hai aur koi jawab nahi de raha" ("third time
+  writing, bank sync is still down and nobody answers") with 2 earlier tickets: P2, technical,
+  escalate yes (frustrated repeat contact).
+- "اگر کل تک رقم واپس نہ ملی تو میں صارف عدالت جاؤں گا" ("if the money is not back by tomorrow I
+  will go to the consumer court"), about a charge after cancelling: P2, refunds, escalate yes
+  (legal threat).
+- "Mera password bhool gaya hai, reset link bhej dein" ("I forgot my password, send a reset
+  link"): P3, account_security, escalate no (a routine reset is not a security concern).
+
+Vague tickets. "Nothing works, fix it", with no detail: other, escalate yes (genuine
+ambiguity). For urgency, use the P3-or-P4 test on what little the ticket says: a ticket that says
+something is wrong, or asks for something to be done, is P3 ("nothing works, fix it"); one that
+only asks an unclear question is P4 ("is this allowed?"). "Not working" alone does not point at a
+team. A ticket that names what is wrong ("invoices are not working") is not vague: label it as
+usual.
+
+Tickets with personal data. Label them as usual; the personal data
+changes no label.

@@ -214,6 +214,7 @@ Add each one here when it exists. All run from the repo root; uv installs Python
 | `uv run python scripts/check_test_first.py --base main` | Checks R1 and R2 on the branch's commits |
 | `uv run python -m evals.labeling_report` | Rewrites the labelling report's counts (`--check` only reports) |
 | `uv run python -m evals.v2_prompt` | Rewrites v2's definitions and examples in `router/prompts/` from the labelling guide and the dev gold (`--check` only reports) |
+| `uv run python -m evals.v3_prompt` | Rewrites the rules, policy and examples v3 copies, in `router/prompts/v3/generated/`, from the labelling guide, the policy and the dev gold (`--check` only reports) |
 | `uv run mutmut run` | Mutation testing; Linux or WSL only |
 | `uv run --env-file .env ticket-evals run --router <name or module:Class> --model <id> --split dev` | Runs a router and writes `results/<run-id>.json`. `--data <file>` for your own tickets; `--limit N` prints a summary and writes nothing; `--split test` needs `--confirm-test`. Exit 0 done, 1 failed or refused, 2 usage, 3 incomplete (rerun to resume from the cache) |
 | `uv run ticket-evals compare <a.json> <b.json>` | Compares two runs on the same tickets: the overall metrics and the tickets that flipped |
