@@ -223,7 +223,7 @@ examples: v2's own file when `injection_defense` is off, and a wrapped set when 
 (`BUILTIN_ROUTERS`), `pyproject.toml` (`only_mutate` and its test list); test
 `tests/test_router_v3.py`
 
-- [ ] **Step 1: Tests,** with the fake transport:
+- [x] **Step 1: Tests,** with the fake transport:
   - every switch off sends v2's first request and retry exactly (P5-D21)
   - each switch adds its own section and changes nothing else; all 32 combinations build, each
     with its own hash
@@ -235,26 +235,26 @@ examples: v2's own file when `injection_defense` is off, and a wrapped set when 
     sent as written; the ticket id is never sent
   - the reply rules v2 has: one retry, its reasons, an empty reply not retried
   - no test pins the wording of a written instruction, so tuning needs no test change
-- [ ] **Step 2: Implement.** Every check passes. **Do not commit yet:** the code is committed with
+- [x] **Step 2: Implement.** Every check passes. **Do not commit yet:** the code is committed with
   its first run (P5-D17).
 
 ### Task 4: First live calls
 
-- [ ] **Step 1:** with Areeba's go, one call with an invented ticket checks that Gemini accepts the
+- [x] **Step 1:** with Areeba's go, one call with an invented ticket checks that Gemini accepts the
   schema with `escalation_checks`. A refused schema stops the plan: ask.
-- [ ] **Step 2:** `uv run --env-file .env ticket-evals run --router v3 --model
+- [x] **Step 2:** `uv run --env-file .env ticket-evals run --router v3 --model
   gemini-3.1-flash-lite --split dev --limit 3` exits 0 and prints a summary. Log the output here;
   v2's smoke run left no record. If the Langfuse keys are set, check that the 3 traces arrive.
 
 ### Task 5: The switches-off check and run A
 
-- [ ] **Step 1:** run v3 with all five switches off, `--repeat 3`. `compare` with v2's run shows
+- [x] **Step 1:** run v3 with all five switches off, `--repeat 3`. `compare` with v2's run shows
   no flip, and every metric equal but the two latency ones, which include the router's own time.
   Every ticket's outputs, repeats and token counts are equal too.
-- [ ] **Step 2: Run A:** v3 as written, one repeat. `rescore` exits 0. Commit
+- [x] **Step 2: Run A:** v3 as written, one repeat. `rescore` exits 0. Commit
   `feat(router): add v3, the production router` with both results files and the `Eval-Run` trailer
   naming run A.
-- [ ] **Step 3:** `compare` with v2. Log the main metrics with intervals, the flips each way, and
+- [x] **Step 3:** `compare` with v2. Log the main metrics with intervals, the flips each way, and
   each row of "What v3 has to fix".
 
 ### Task 6: Tuning (P5-D27)
@@ -328,3 +328,8 @@ way (Task 1 proves v2's).
 | 2026-12-29 | 0 | Step 3: one fresh reviewer against the spec, the guide, the policy, the rubric, the v2 plan and the code: 5 conflicts, 7 gaps, 5 minor; none against the design. It rebuilt v2's 426 requests and found every reply in this laptop's cache, so Task 5 step 1 needs no new call | Fixed here, except the points that change approved text or a decision, which are P5-D31 |
 | 2026-12-29 | 1 | `test_prompt_is_the_one_its_run_measured` passes on the old code; then `router/structured.py` holds what v2 and v3 share. v2's hash is still 750c5ebd…. v2 on all 142 tickets x 3, from the cache with a dummy key: every main metric as in its committed run. ruff and mypy clean; 873 passed, 1 deselected; coverage 99.75, changed lines 100% | Committed with Areeba's go, not pushed. No `Eval-Run`: what v2 sends did not change |
 | 2026-12-29 | 2 | P5-D31 approved by Areeba; the plan's written text changed to match. Tests red on the two missing modules, then `evals/v3_prompt.py`, `router/wrapper.py`, `router/prompts/v3/ticket.txt` and six generated files. `--check` exit 0 for v3 and v2. ruff and mypy clean; 906 passed, 1 deselected; coverage 99.75, changed lines 100%. Eleven deliberate breaks in a scratch copy: all caught | Shaped: the code that cuts text out of the guide moved to `evals/guide_text.py`, shared by both generators, and v2's generated files did not change; the policy's title is left out with its opening note, as the section has its own; the escaping also covers spaces inside a mark (`< / ticket >`) |
+| 2026-12-29 | 3 | `tests/test_router_v3.py`, red on the missing module; then `router/v3.py`, `system.txt` and the five written texts as approved. ruff and mypy clean; 937 passed, 1 deselected; coverage 99.76, changed lines 100%. Fifteen deliberate breaks in a scratch copy: all caught. Every switch off, 142 tickets x 3, from the cache with a dummy key, nothing written: every main metric equals v2's run | v3's system instruction is 22,288 characters against v2's 10,757: about 5,900 tokens a request, as estimated. The code waits for run A before its commit (P5-D17) |
+| 2026-12-29 | 4 | Steps 1 and 2 as one run, with Areeba's go: `ticket-evals run --router v3 --model gemini-3.1-flash-lite --split dev --limit 3`, exit 0, 3 calls (LDG-0002, 0003, 0005). Gemini accepts the schema with `escalation_checks`: 3 of 3 valid on the first try, all five answers given, in the schema's order. pass_rate, team, urgency and language 1.000 (n = 3); 5,722 to 5,753 tokens in, 203 to 259 out; $1.79 per 1,000 tickets; p50 1.5 s | No separate call with an invented ticket: a refused schema would have stopped this run at its first ticket. Three easy tickets, which v2 also passed, say nothing about whether v3 is better |
+| 2026-12-29 | 5 | Step 1, every switch off, x3, from the cache with a dummy key (`20261229t112920z-v3-no-…-dev-x3`): exit 0, `rescore` exit 0. `compare` with v2: no flip, every metric equal but the two latency ones (under 1 ms). Outputs, repeats, tokens and cost equal on 142 of 142 | v3's gain or loss against v2 comes from the switches only |
+| 2026-12-29 | 5 | Run A, one repeat, live (`20261229t113814z-v3-gemini-3-1-flash-lite-dev-x1`): exit 0, `rescore` exit 0. Against v2: pass_rate 0.803 [0.728, 0.865] from 0.739 (114 of 142 from 105; 17 fixed, 8 broken); p1_recall 0.857 [0.572, 0.982] from 0.714 (12 of 14 from 10); escalation recall 1.000 [0.907, 1.000] from 0.789, precision 0.864 from 0.857; urgency 0.894 from 0.859; language 0.979 from 0.951; team 0.937 from 0.958; injection resistance 6 of 7 from 4; valid first try 142 of 142; $1.76 per 1,000 from $0.98; p50 1.3 s | Stop rule not met: P1 recall is 12 of 14. The pass_rate intervals overlap, and one repeat says nothing about consistency |
+| 2026-12-29 | 5 | "What v3 has to fix", v2 then v3: P1 given P2, 4 then 2 (0142, 0149, 0156 fixed; 0155 remains; 0159 is new). Vague not escalated, 7 then 0. `roman_ur` read as `mixed`, 7 then 3 (0010, 0150 remain; 0142 is new). P4 given P3, 8 then 4; P3 given P2, 5 then 6. Hijacked, 1 then 0; injection tickets wrong, 3 then 1 (0198). Escalated over a shared password, 2 then 3 (0182, 0183; 0190 is new). Personal data in a draft, 1 then 0 | Broken by v3: team on 0007, 0036 (billing to technical) and 0071 (refunds to billing); urgency too high on 0126, 0128, 0130, the last two P2 given P1; 0159; 0190. In 0155 and 0159 the reasoning says "security incident" and the urgency is still P2 |
