@@ -6,8 +6,8 @@ model, scores it and compares runs. Every published number comes from a committe
 can be re-checked from this repo without an API key.
 
 > **Status: in progress.** The dataset (version 1.0, frozen) and the harness are done. The first
-> router, v1, is built and scored on the dev set ([`results/`](results/)). v2, v3, the reply
-> judge, the website, the scorecard image and the regression check are still being built.
+> two routers, v1 and v2, are built and scored on the dev set ([`results/`](results/)). v3, the
+> reply judge, the website, the scorecard image and the regression check are still being built.
 
 The router triages tickets for **Ledgerly**, a fictional cloud accounting app for small businesses
 in Pakistan and the UAE. For each ticket it returns one JSON object: the team, the urgency (P1 to

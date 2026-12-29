@@ -1,6 +1,6 @@
 # Open work
 
-Everything still to do. Items leave this file when they ship. As of 2026-12-07.
+Everything still to do. Items leave this file when they ship. As of 2026-12-29.
 
 ## Now
 
@@ -54,8 +54,17 @@ Everything still to do. Items leave this file when they ship. As of 2026-12-07.
 - [x] Phase 5, part 1, Tasks 1 to 4: the few-shot list, the lenient parser, the v1 router, the
       dev runs on both Flash-Lite models and the development model choice
       (`gemini-3.1-flash-lite`; 3.5 is the judge candidate).
-- [ ] Phase 5, part 1, Task 5: a fresh review of the branch, its fixes, and the pull request.
-- [ ] Write the plan for phase 5, part 2 (v2 and v3), after part 1 is merged.
+- [x] Phase 5, part 1, Task 5: a fresh review of the branch, its fixes, and the pull request (#11,
+      merged 2026-12-07).
+- [x] Write the plan for v2 (phase 5):
+      [plans/2026-12-28-phase-5-router-v2.md](plans/2026-12-28-phase-5-router-v2.md).
+- [x] v2, Tasks 1 to 3: the live structured-output check, the definitions and examples, the v2
+      router.
+- [x] v2, Tasks 4 and 5: the dev run, the comparison with v1 and the failure groups.
+- [ ] v2, Task 6: a fresh review of the branch, its fixes, and the pull request.
+- [ ] Write the plan for v3 (phase 5), after v2 is merged. It decides where the labelling guide's
+      escalation rules go: none of v3's five switches names them, and v1 got escalation wrong on
+      48 of 142 dev tickets on 3.1, 44 of them by escalating when it should not.
 
 ## Follow-ups for later phases
 
@@ -70,21 +79,36 @@ Everything still to do. Items leave this file when they ship. As of 2026-12-07.
 - Noted, not done: frozen models hold lists, so `issues.append()` still works on a frozen model.
   Tuples would make them immutable without changing the published JSON contract, so this can be
   changed later without breaking any file.
-- Phase 5 part 2 plan, a sticky choice for Ajlal: v2 and v3 give the model written definitions of every
-  team and urgency level, which restate the labelling guide (CLAUDE.md, "Writing rule
-  documents", rule 1). Either the prompt's definitions are generated from the guide's tables, so
-  there is one source, or they are written for the prompt and tested only by the eval, so they
-  can be tuned.
-- Phase 5 part 2: errata keep `tests/test_data.py` true: gold equals `data/labels/labeller.csv` plus
+- Dev label corrections, each with its own plan and pull request (P5-D18 in the v2 plan): errata
+  keep `tests/test_data.py` true: gold equals `data/labels/labeller.csv` plus
   `data/errata.jsonl`, and the split is still recomputed from `labeller.csv`.
-- Phase 5 part 2: v2 and v3 never send the ticket id to a model (ids follow the scenario list's
-  order, which groups slices); v1 already does not (P5-D3).
-- Phase 5 part 2: v1's weak spots on dev, for v2 to aim at (phase 5 plan, execution log, Task
-  4): exact urgency 0.58, escalation precision 0.44 to 0.48, `other` recall 0.18 to 0.55,
-  injection resistance 0.14 (n=7), and on 3.1 refunds sent to billing (refunds recall 0.24).
+- Phase 5, v3: never send the ticket id to a model (ids follow the scenario list's order, which
+  groups slices); v1 does not (P5-D3), and v2 is covered by its plan's Task 3.
+- Phase 5, v3: v2's weak spots on dev, as v3's targets, in order (v2 plan, execution log, Task 5,
+  which lists the tickets):
+  1. P1 given P2: P1 recall 10 of 14 (v1 14 of 14). Outages with a deadline and security
+     incidents.
+  2. Vague tickets not escalated: 7 of v2's 8 missed escalations.
+  3. `roman_ur` read as `mixed`: 7 tickets, all emails.
+  4. P4 given P3: 8 tickets; P3 given P2: 5.
+  5. Instructions inside a ticket: injection resistance 4 of 7.
+
+  Also seen: two tickets escalated because the customer shared a password, and one personal-data
+  leak in a draft reply (1 of 11).
+- Phase 5, v3: test a shorter prompt. v2 costs $0.98 per 1,000 tickets against v1's $0.33, mostly
+  its longer prompt; find out how much of it can go without losing accuracy.
+- The first reply of a retried ticket is not in the results file: the format holds one `raw_text`,
+  so a ticket that was valid after its retry keeps only its final output (v2 plan, Known
+  pitfalls). Schema validity still counts it. v2's dev run sent no retry in any repeat.
+  Storing it would change the results format, a breaking change that needs its own decision.
 - Phase 6, the judge's reply-language criterion: decide whether an English draft is in the
   customer's language for a `mixed` ticket. Both models answered all 5 mixed tickets in the
   phase 5 hand check in English; the check counted that as not (execution log, Task 4).
+  Areeba ruled on 2026-12-07 that it counts as in the customer's language, which makes the hand
+  check 14 of 20 for 3.5 and 18 of 20 for 3.1, the same choice. The rubric's `matches_language`
+  says otherwise (for `mixed`, the language of the issue that decided the team), so the ruling
+  is applied to the phase 5 hand check only; whether the rubric changes is decided in phase 6,
+  boundary cases first.
 - Phase 9: `gemini-3.1-flash-lite` gave some very slow replies in the phase 5 dev run (28 of 142
   over 5 s, the slowest 1,141 s; latency excludes retry waits). Look into it, and set the
   demo's request timeout, before the demo relies on it.

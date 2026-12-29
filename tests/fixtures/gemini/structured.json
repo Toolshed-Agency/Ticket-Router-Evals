@@ -1,0 +1,31 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "{\n  \"team\": \"technical\",\n  \"urgency\": \"P3\",\n  \"escalate_to_human\": false,\n  \"issues\": [\n    \"invoice customization\",\n    \"logo upload\"\n  ],\n  \"language\": \"en\",\n  \"draft_reply\": \"Hello! You can update your invoice logo by navigating to Settings > Business Profile > Branding. From there, you can upload your new logo file, and it will automatically appear on all future invoices.\",\n  \"reasoning\": \"The customer is asking for technical guidance on how to use a specific feature within the software.\"\n}",
+            "thoughtSignature": "ErcBCrQBAVjVB3uL3FLA0jdw0Nc43eHvOaRW3FwbKPW2//itxjDb1x7D86XA1nf30Q7WUlkntUVzxUBVZUdsixudLOvFQcwN16VFkzbLNtnl/3gijlMylxYsUAZi6zY81wHjBFH1YojVmaL6C/WMyAiyH8UP9l1tGzOUPNyc0V7gt63Wm+h4dKAzSz7QpMDK31c51qnxkFd3DqHl+Z8DWit+tBNJUCGGPNH+ScXVOnWq6/9eSt30SNIY"
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 176,
+    "candidatesTokenCount": 134,
+    "totalTokenCount": 310,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 176
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.1-flash-lite",
+  "responseId": "o0Uya9jtHMWuvdIPoaLc6Q0"
+}

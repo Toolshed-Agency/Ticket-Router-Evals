@@ -1,9 +1,9 @@
 # Ticket Router Evals: design spec
 
-Date: 2026-11-17 · Updated: 2026-12-07 (phase 1 probe results; phase 2 contracts; label meanings
+Date: 2026-11-17 · Updated: 2026-12-28 (phase 1 probe results; phase 2 contracts; label meanings
 defined only in the labelling guide; one labeller, D12; the dev checks in CI, section 11; proposed
 labels and the phase 3 decisions (D12, section 7); the phase 4 decisions: S4, S13, sections 5, 6,
-8, 12 and 17; the phase 5 part 1 decisions: S11, sections 7 and 9) ·
+8, 12 and 17; the phase 5 part 1 decisions: S11, sections 7 and 9; the v2 decisions: sections 7 and 9) ·
 Supersedes: nothing (first spec)
 
 This is the whole-project design. It records what we are building, why, every decision made so
@@ -422,7 +422,9 @@ language and team as far as the counts allow.
 `router/prompts/fewshot_ids.txt` and they are excluded from scoring for **every** version, so v1,
 v2 and v3 are always compared on the same 142 dev tickets. The methodology page says so. They
 are picked by hand against a written checklist, each id with a comment saying what it shows:
-P5-D2 in the [phase 5 plan](../plans/2026-12-07-phase-5-routers.md).
+P5-D2 in the [phase 5 plan](../plans/2026-12-07-phase-5-routers.md). How v2 shows them (each
+ticket's inputs and its five gold routing fields; never its id, slice or `meta`) is P5-D12 in
+the [v2 plan](../plans/2026-12-28-phase-5-router-v2.md).
 
 ### How it is built
 
@@ -575,7 +577,19 @@ client projects, so the comparison shows what each technique buys.
   P5-D4 in the [phase 5 plan](../plans/2026-12-07-phase-5-routers.md), carried out by
   `router/lenient.py` and checked one repair at a time by its tests.
 - **v2 Structured.** Native structured output (S5) validated by Pydantic with one retry; written
-  definitions for every team and urgency level; the 8 few-shot examples.
+  definitions for every team and urgency level; the 8 few-shot examples. It defines team and
+  urgency only; escalation, language and issues keep v1's field lines (P5-D10). A system
+  instruction holds the task, v1's field list, the definitions and the examples; the user
+  message holds only the ticket, never its id (P5-D11). A reply that came back but is not valid
+  gets one retry, which shows the model its reply and the reason; an empty or blocked reply
+  gets none, and schema validity still counts the first attempt (P5-D14). Settings as v1's:
+  temperature 0, 2048 output tokens, no thinking setting (P5-D15). Where the definitions come
+  from (the labelling guide's tables and its rules for telling teams and
+  urgency levels apart, word for word, without the P1 boundary, which is v3's: P5-D19), how the examples are shown, the schema
+  sent and the absence of tuning on v2 are P5-D9, P5-D12, P5-D13 and P5-D16 in the
+  [v2 plan](../plans/2026-12-28-phase-5-router-v2.md). The guide's rules were added after seeing
+  v1's mistakes on the dev set and before any v2 run (P5-D19), so v2's gain over v1 on those same
+  tickets may be somewhat flattering.
 - **v3 Production.** v2 plus five additions, each an on/off switch (default on) for the ablation
   (D4):
   - `p1_rules`: explicit P1 rules

@@ -12,13 +12,13 @@ result visible.
 traceable to a committed results file. Credibility is the product. A number that is fudged, typed
 in by hand or cannot be reproduced destroys it.
 
-Status as of 2026-12-07: phases 1, 2, 3 (the dataset, version 1.0, frozen) and 4 (the harness)
-and M2 (the dev checks) are done and merged (phase 4 in pull request #10). Phase 5 part 1 (the v1
-router, the few-shot list and the development model, `gemini-3.1-flash-lite`) is built on
-`phase-5/routers` and waits for its review and pull request; v2 and v3 are part 2, planned after
-it merges. Phase 1 built the project, its checks and CI, and four of the five probes (the
-Pages domain probe waits for the subdomain and a DNS record). Phase 2 added the contracts, the
-policy, the labelling guide, the scenario list and the rubric draft. The
+Status as of 2026-12-29: phases 1, 2, 3 (the dataset, version 1.0, frozen) and 4 (the harness),
+phase 5 part 1 (the v1 router, the few-shot list and the development model,
+`gemini-3.1-flash-lite`) and M2 (the dev checks) are done and merged (phase 5 part 1 in pull
+request #11). v2 (phase 5) is built and measured on dev on `phase-5/router-v2`, and waits for its
+review and pull request; v3 follows in its own plan. Phase 1 built the project, its checks and
+CI, and four of the five probes (the Pages domain probe waits for the subdomain and a DNS
+record). Phase 2 added the contracts, the policy, the labelling guide, the scenario list and the rubric draft. The
 design spec is approved and updated with the probe results and the phase 2 contracts:
 [docs/engineering/specs/2026-11-17-ticket-router-evals-design.md](docs/engineering/specs/2026-11-17-ticket-router-evals-design.md).
 Phase 1 plan: [docs/engineering/plans/2026-11-18-phase-1-foundation.md](docs/engineering/plans/2026-11-18-phase-1-foundation.md).
@@ -26,6 +26,7 @@ Phase 2 plan: [docs/engineering/plans/2026-11-19-phase-2-contracts.md](docs/engi
 Phase 3 plan: [docs/engineering/plans/2026-12-01-phase-3-dataset.md](docs/engineering/plans/2026-12-01-phase-3-dataset.md).
 Phase 4 plan: [docs/engineering/plans/2026-12-04-phase-4-harness.md](docs/engineering/plans/2026-12-04-phase-4-harness.md).
 Phase 5 plan (part 1, v1): [docs/engineering/plans/2026-12-07-phase-5-routers.md](docs/engineering/plans/2026-12-07-phase-5-routers.md).
+Phase 5 plan (v2): [docs/engineering/plans/2026-12-28-phase-5-router-v2.md](docs/engineering/plans/2026-12-28-phase-5-router-v2.md).
 See also [docs/engineering/OPEN-WORK.md](docs/engineering/OPEN-WORK.md).
 
 ## Non-negotiables
@@ -211,6 +212,7 @@ Add each one here when it exists. All run from the repo root; uv installs Python
 | `uv run coverage run -m pytest && uv run coverage report` | Runs the tests with branch coverage; fails below the floor |
 | `uv run python scripts/check_test_first.py --base main` | Checks R1 and R2 on the branch's commits |
 | `uv run python -m evals.labeling_report` | Rewrites the labelling report's counts (`--check` only reports) |
+| `uv run python -m evals.v2_prompt` | Rewrites v2's definitions and examples in `router/prompts/` from the labelling guide and the dev gold (`--check` only reports) |
 | `uv run mutmut run` | Mutation testing; Linux or WSL only |
 | `uv run --env-file .env ticket-evals run --router <name or module:Class> --model <id> --split dev` | Runs a router and writes `results/<run-id>.json`. `--data <file>` for your own tickets; `--limit N` prints a summary and writes nothing; `--split test` needs `--confirm-test`. Exit 0 done, 1 failed or refused, 2 usage, 3 incomplete (rerun to resume from the cache) |
 | `uv run ticket-evals compare <a.json> <b.json>` | Compares two runs on the same tickets: the overall metrics and the tickets that flipped |
