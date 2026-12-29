@@ -1,0 +1,12 @@
+- escalation_checks: five true or false answers
+
+Escalation checks
+Check the ticket against the rules below, then answer each from what the ticket itself says:
+- legal_threat: escalation rule 2 applies
+- security_concern: escalation rule 3 applies
+- unclear_request: escalation rule 4 applies
+- same_problem_before: the ticket says they have written before about the same problem
+- clearly_frustrated: the customer is clearly frustrated
+{rules}
+The examples show the final decision, escalate_to_human, which is worked out from your answers.
+Your reply has escalation_checks instead of escalate_to_human.
