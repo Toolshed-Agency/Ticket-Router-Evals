@@ -17,7 +17,7 @@ from harness.cache import ResponseCache, cache_key
 from harness.contracts import InvalidOutput
 from harness.model import ModelClient
 from harness.providers.gemini import GeminiAdapter
-from harness.results import PriceEntry
+from harness.results import PriceEntry, read_results
 from harness.runner import Outcome, run
 from harness.transport import HttpResponse
 from router import v2
@@ -27,6 +27,7 @@ from tests import REPO_ROOT
 from tests.fake_transport import FakeTransport, gemini_reply
 
 PROMPTS = REPO_ROOT / "router" / "prompts"
+RUN = REPO_ROOT / "results" / "20261228t130203z-v2-gemini-3-1-flash-lite-dev-x3.json"
 MODEL = "gemini-3.1-flash-lite"
 PRICE = PriceEntry(
     provider="gemini",
@@ -328,6 +329,14 @@ def test_prompt_lists_the_contract_values() -> None:
     assert _listed("- team:") == {t.value for t in Team}
     assert _listed("- urgency:") == {u.value for u in Urgency}
     assert _listed("- language:") == {lang.value for lang in Language}
+
+
+def test_prompt_is_the_one_its_run_measured(tmp_path: Path) -> None:
+    # v2 is not changed after its run (P5-D16): what it sends must stay what was scored.
+    _, _, client = make(tmp_path)
+    measured = read_results(RUN).provenance
+    assert (measured.router, measured.switches_off) == ("v2", [])
+    assert V2Router(client).prompt_sha256 == measured.prompt_sha256
 
 
 def test_builtin_name(tmp_path: Path) -> None:
