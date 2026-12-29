@@ -587,7 +587,9 @@ client projects, so the comparison shows what each technique buys.
   from (the labelling guide's tables and its rules for telling teams and
   urgency levels apart, word for word, without the P1 boundary, which is v3's: P5-D19), how the examples are shown, the schema
   sent and the absence of tuning on v2 are P5-D9, P5-D12, P5-D13 and P5-D16 in the
-  [v2 plan](../plans/2026-12-28-phase-5-router-v2.md).
+  [v2 plan](../plans/2026-12-28-phase-5-router-v2.md). The guide's rules were added after seeing
+  v1's mistakes on the dev set and before any v2 run (P5-D19), so v2's gain over v1 on those same
+  tickets may be somewhat flattering.
 - **v3 Production.** v2 plus five additions, each an on/off switch (default on) for the ablation
   (D4):
   - `p1_rules`: explicit P1 rules

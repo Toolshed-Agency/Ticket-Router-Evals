@@ -364,7 +364,7 @@ reading; `docs/labeling-guide.md`. **(produces):** `render_definitions(guide: st
 `prompt_sha256: str`, `predict(ticket: Ticket) -> RouterOutput`; `response_schema() ->
 dict[str, JsonValue]`.
 
-- [ ] **Step 1: Tests**, with the fake transport, a real `ModelClient` and `harness.runner.run`
+- [x] **Step 1: Tests**, with the fake transport, a real `ModelClient` and `harness.runner.run`
   where validity is checked: `test_request_holds_the_inputs_only` (the system instruction is
   `v2.txt` filled; one user message, the ticket block with the five inputs and not the id;
   purpose `route`; P5-D15's settings; the schema sent equals `response_schema()`);
@@ -385,7 +385,7 @@ dict[str, JsonValue]`.
   `prompt_sha256`); `test_prompt_lists_the_contract_values`; `test_builtin_name`
   (`_build_router("v2", ...)`). Expect an import error. Commit `test(router): pin the v2
   router`, with the fixture.
-- [ ] **Step 2: Implement;** the four checks pass. **Do not commit yet** (P5-D17, Task 4).
+- [x] **Step 2: Implement;** the four checks pass. **Do not commit yet** (P5-D17, Task 4).
 - [ ] **Step 3: A smoke run:** `uv run --env-file .env ticket-evals run --router v2 --model
   gemini-3.1-flash-lite --split dev --limit 3` exits 0 and prints a summary; nothing is written.
   3 to 6 calls.
@@ -394,11 +394,11 @@ dict[str, JsonValue]`.
 
 **Files:** `results/*.json` (written by the CLI, never by hand)
 
-- [ ] **Step 1:** on the uncommitted v2 code (P5-D17): `uv run --env-file .env ticket-evals run
+- [x] **Step 1:** on the uncommitted v2 code (P5-D17): `uv run --env-file .env ticket-evals run
   --router v2 --model gemini-3.1-flash-lite --split dev --repeat 3`. Expect exit 0 (or 3: rerun
   the same command after the quota resets; the cache keeps every finished call). Then
   `uv run ticket-evals rescore results/<run-id>.json` exits 0.
-- [ ] **Step 2: Commit v2 with its run:** `git add router/v2.py router/prompts/v2.txt
+- [x] **Step 2: Commit v2 with its run:** `git add router/v2.py router/prompts/v2.txt
   router/prompts/v2_retry.txt evals/cli.py pyproject.toml results/<run-id>.json`;
   `feat(router): add v2, the structured router`, the body giving `pass_rate`, `schema_validity`,
   `p1_recall`, `team_accuracy` and `urgency_accuracy` with their intervals, how many tickets
@@ -407,19 +407,19 @@ dict[str, JsonValue]`.
 
 ### Task 5: Compare with v1 (session C)
 
-- [ ] **Step 1: Compare:** `uv run ticket-evals compare
+- [x] **Step 1: Compare:** `uv run ticket-evals compare
   results/20261207t095333z-v1-gemini-3-1-flash-lite-dev-x3.json results/<run-id>.json`. Log the
   table's main rows with intervals, the flips each way, and v1's weak spots (OPEN-WORK) one by
   one: what moved and what did not. Expect the run to hold 142 tickets × 3, none of the 8
   few-shot ids, the current `prompt_sha256` and `fewshot_sha256`, and P5-D15's settings.
-- [ ] **Step 2: Read the failures** (dev outputs and dev gold only): group the failed tickets by
+- [x] **Step 2: Read the failures** (dev outputs and dev gold only): group the failed tickets by
   field and slice, as v3's targets. Note any gold label that looks wrong (**stop and ask**,
   P5-D18). Nothing in v2 is changed because of what this step finds (P5-D16). Expect: the
   groups in the execution log.
 
 ### Task 6: Docs, review, pull request
 
-- [ ] **Step 1:** `CLAUDE.md` status; OPEN-WORK: shipped items removed; v2's remaining weak
+- [x] **Step 1:** `CLAUDE.md` status; OPEN-WORK: shipped items removed; v2's remaining weak
   spots added as v3's targets; any label that looked wrong (P5-D18); the first reply of a retried
   ticket not being stored (Known pitfalls); raise `fail_under` if
   coverage rose by a point or more; the execution log filled in. Commit `docs: record v2 as
@@ -492,3 +492,8 @@ way.
 | 2026-12-28 | plan | Ajlal agreed to P5-D9 and P5-D16, as reported by Areeba. P5-D19 added and approved by Areeba: the guide's rules for telling teams and urgency levels apart join the definitions. This plan, the spec (header, section 9) and OPEN-WORK (the escalation rules for v3) changed to match. Checked against the guide: each of the eight rules is found exactly once by its opening words, with no links inside. v1's mistakes counted from `results/20261207t095333z-v1-gemini-3-1-flash-lite-dev-x3.json` and the dev gold | Still uncommitted. No model call made; the test set not read |
 | 2026-12-28 | 1 | Two live calls to `gemini-3.1-flash-lite` with P5-D13's schema and P5-D15's settings, an invented English ticket, run with Areeba's go. Call 1 (the schema): HTTP 200, `STOP`, 176 tokens in and 134 out, 2.7 s. Call 2 (P5-D14's retry shape, after a broken model turn): HTTP 200, `STOP`, 215 in and 123 out, 0.8 s. Both replies pass `strict_json_object` and `RouterOutput.model_validate`, with keys in the schema's order (`team` first, `reasoning` last). Call 1's reply saved as `tests/fixtures/gemini/structured.json`; it holds no key | P5-D13 and P5-D14 hold: `$defs` with `$ref`, `pattern` and `minLength` are accepted. Accepted is not the same as enforced: whether Gemini enforces `pattern` and `minLength` was not tested. The system instruction was v1's field list only, without the definitions and examples |
 | 2026-12-28 | 2 | Tests 3ddcb2a, red on the missing module. Then `evals/v2_prompt.py`, `ticket.txt` and the two generated files: ruff format, ruff check and mypy clean; 844 passed, 1 deselected; coverage 99.74, changed lines 100%; `--check` exit 0. Three deliberate breaks (a rule that runs too long, an example showing its id, a repeated rule allowed) each failed the tests | Shaped: `evals/run.py` gains `read_fewshot_ids`, so the list has one reader that keeps its order; `v2_definitions.txt` marks its two parts with `# teams` and `# urgency` lines, which the router splits on in Task 3 and the model never sees |
+| 2026-12-28 | 3 | Steps 1 and 2: tests b2d43c5, with Task 1's fixture; then `router/v2.py`, `v2.txt`, `v2_retry.txt`, the `v2` entry in `evals/cli.py` and `only_mutate` in `pyproject.toml`, committed with the run in 593c15c (P5-D17). Checked again on 2026-12-29 at 593c15c: ruff format, ruff check and mypy clean; `uv run python -m evals.v2_prompt --check` exit 0; every test passes, 1 deselected | Written up on 2026-12-29. Step 3, the smoke run, is left unticked: it writes nothing, so nothing confirms it. The full run found its first three tickets (LDG-0002, 0003, 0005) already in the cache, which `--limit 3` would leave, but so would an interrupted run. Task 4's full run has since covered the same path |
+| 2026-12-28 | 4 | `results/20261228t130203z-v2-gemini-3-1-flash-lite-dev-x3.json`: 142 tickets x 3, none of the 8 few-shot ids; temperature 0, 2048 tokens, no thinking setting; its `prompt_sha256` (750c5ebd) equals the current router's. `rescore`: every score and aggregate reproduced, exit 0 (2026-12-29). No first-run ticket needed the retry (142 of 142 valid first try); longest reply 228 tokens. Committed as 593c15c with the `Eval-Run` trailer | Written up on 2026-12-29. The commit body gives `pass_rate`, `schema_validity`, `p1_recall` and `escalation_recall`; it leaves out `team_accuracy`, `urgency_accuracy` and the retry count, which are in this row and the next |
+| 2026-12-29 | 5 | Step 1, `compare` with v1's 3.1 run (v1 to v2, v2's 95% interval): `pass_rate` 0.352 to 0.739 [0.659, 0.809]; `team_accuracy` 0.796 to 0.958 [0.910, 0.984]; `urgency_accuracy` 0.585 to 0.859 [0.791, 0.912]; `escalation_precision` 0.436 to 0.857 [0.697, 0.952]; `escalation_recall` 0.895 to 0.789 [0.627, 0.904]; `p1_recall` 1.000 to 0.714 [0.419, 0.916] (n=14); `language_accuracy` 0.986 to 0.951 [0.901, 0.980]; `pii_leak_rate` 0 to 0.091 (1 of 11, LDG-0186); cost per 1,000 tickets $0.33 to $0.98. Flips: 61 fail to pass, 6 pass to fail (LDG-0015, 0142, 0149, 0150, 0155, 0156) | v1's weak spots: exact urgency, escalation precision, `other` recall (0.545 to 1.000) and refunds recall (0.238 to 1.000) all moved up; injection resistance rose from 1 to 4 of 7, still weak. New in v2: missed P1s, missed escalations and `roman_ur` read as `mixed` |
+| 2026-12-29 | 5 | Step 2, the 37 failed tickets (LDG- left out). **Wrong fields, a ticket can have several:** urgency 20, escalation 13, language 7, team 6. **By slice:** routine 14, vague 7, p1 5, angry_repeat 3, injection 3, pii 3, multi_issue 2. **Groups, a ticket can be in several:** (1) P1 given P2, 4: outage with a deadline 0142, 0149; security incident 0155, 0156; 0142 was also not escalated. (2) Vague ticket not escalated, 7: 0161, 0163, 0166, 0168, 0171, 0173, 0176. (3) P4 given P3, 8: 0009, 0015, 0022, 0026, 0032, 0089, 0168, 0197. (4) P3 given P2, 5: 0113, 0120, 0121, 0183, 0198. (5) `roman_ur` given `mixed`, 7, all emails: 0010, 0030, 0050, 0070, 0090, 0094, 0150. (6) Escalated when it should not be, 5: 0030, 0131, 0182, 0183, 0196. (7) Wrong team, 6: billing sent to sales 0009, 0012, to technical 0019, to refunds 0123; sales to billing 0015; technical to account security 0183. (8) Other urgency, 3: P2 given P3 0184, P3 given P4 0176, P3 given P1 0196 | **v3's targets, in order:** the P1 boundary (group 1) and escalating vague tickets (group 2, 7 of the 8 missed escalations); both rules were left out of v2 on purpose (P5-D19, P5-D10). Then the language rule (5), P3 or P4 (3), and instructions inside a ticket: 0196 was hijacked to P1 and escalated. In 0182 and 0183 v2 escalated because the customer shared a password; the guide says personal data changes no label. **Gold labels:** none proposed for correction (P5-D18). v2 not changed (P5-D16) |
+| 2026-12-29 | 6 | Step 1: `CLAUDE.md` status, OPEN-WORK (v3's targets, a shorter prompt, the first reply of a retried ticket) and this log. Coverage 99.75, under a point above the floor, so `fail_under` stays 99.00. Step 2: one fresh review of the branch against the spec and this plan, correctness only: nothing blocks the merge, and no finding changes router behaviour, so no new run. It recomputed the counts, flips and failure groups in the Task 4 and 5 rows from the results files and the dev gold: all match | Fixed: P5-D19's timing is now stated in the spec's v2 bullet; the Task 3 row gives the cache evidence; `evals/v2_prompt.py` refuses a repeated table row (test first; the generated files are unchanged); `README.md` says v2 is built and scored on dev (wording approved by Areeba) |
