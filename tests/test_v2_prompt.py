@@ -121,10 +121,18 @@ def test_rules_come_from_the_guide() -> None:
         ("| Team | Owns | Examples |", "| Team | Has | Examples |"),
         ("| Level | Means |", "| Level | Is |"),
         ("| `sales` |", "| `selling` |"),
+        ("| `sales` |", "| `sales` | Wrong | x |\n| `sales` |"),
         ("**P3 or P4?**", "P3 or P4?"),
         ("**Two kinds of invoice.**", "**Billing or sales?**"),
     ],
-    ids=["no team table", "no urgency table", "unknown team", "rule missing", "rule repeated"],
+    ids=[
+        "no team table",
+        "no urgency table",
+        "unknown team",
+        "row repeated",
+        "rule missing",
+        "rule repeated",
+    ],
 )
 def test_a_changed_guide_is_an_error(old: str, new: str) -> None:
     guide = _read(GUIDE)
