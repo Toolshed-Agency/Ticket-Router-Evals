@@ -66,6 +66,8 @@ def _table(lines: Sequence[str], header: str, values: type[StrEnum]) -> dict[str
     below = lines[_only_line(lines, header) + 2 :]
     for line in takewhile(lambda x: x.startswith("|"), below):
         first, *rest = (_plain(cell) for cell in line.strip().strip("|").split(" | "))
+        if first in rows:
+            raise ValueError(f"{GUIDE.as_posix()}: the table {header!r} repeats the row {first!r}")
         rows[first] = rest
     if set(rows) != set(values):
         raise ValueError(f"{GUIDE.as_posix()}: the table {header!r} has rows {sorted(rows)}")
