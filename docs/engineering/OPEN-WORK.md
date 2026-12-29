@@ -61,10 +61,13 @@ Everything still to do. Items leave this file when they ship. As of 2026-12-29.
 - [x] v2, Tasks 1 to 3: the live structured-output check, the definitions and examples, the v2
       router.
 - [x] v2, Tasks 4 and 5: the dev run, the comparison with v1 and the failure groups.
-- [ ] v2, Task 6: a fresh review of the branch, its fixes, and the pull request.
-- [ ] Write the plan for v3 (phase 5), after v2 is merged. It decides where the labelling guide's
-      escalation rules go: none of v3's five switches names them, and v1 got escalation wrong on
-      48 of 142 dev tickets on 3.1, 44 of them by escalating when it should not.
+- [x] v2, Task 6: a fresh review of the branch, its fixes, and the pull request (#12, merged
+      2026-12-29).
+- [x] Write the plan for v3 (phase 5), approved 2026-12-29:
+      [plans/2026-12-29-phase-5-router-v3.md](plans/2026-12-29-phase-5-router-v3.md).
+- [ ] v3, Tasks 1 to 4: v2's shared code, the generator, the v3 router, the first live calls.
+- [ ] v3, Tasks 5 to 8: the switches-off check, tuning, the shorter prompts, the final dev run.
+- [ ] v3, Task 9: a fresh review of the branch, its fixes, and the pull request.
 
 ## Follow-ups for later phases
 
@@ -96,7 +99,8 @@ Everything still to do. Items leave this file when they ship. As of 2026-12-29.
   Also seen: two tickets escalated because the customer shared a password, and one personal-data
   leak in a draft reply (1 of 11).
 - Phase 5, v3: test a shorter prompt. v2 costs $0.98 per 1,000 tickets against v1's $0.33, mostly
-  its longer prompt; find out how much of it can go without losing accuracy.
+  its longer prompt; find out how much of it can go without losing accuracy (P5-D29 in the v3
+  plan).
 - The first reply of a retried ticket is not in the results file: the format holds one `raw_text`,
   so a ticket that was valid after its retry keeps only its final output (v2 plan, Known
   pitfalls). Schema validity still counts it. v2's dev run sent no retry in any repeat.
@@ -112,6 +116,15 @@ Everything still to do. Items leave this file when they ship. As of 2026-12-29.
 - Phase 9: `gemini-3.1-flash-lite` gave some very slow replies in the phase 5 dev run (28 of 142
   over 5 s, the slowest 1,141 s; latency excludes retry waits). Look into it, and set the
   demo's request timeout, before the demo relies on it.
+- Phase 7, the model comparison: Ajlal asked on 2026-12-29 for free models wherever possible, and
+  suggested [Groq](https://console.groq.com/docs/rate-limits). Candidates: the two Gemini
+  Flash-Lites, `openai/gpt-oss-120b` and `qwen/qwen3.8-27b` (a preview model) on Groq, and Gemma 4.
+  This would change S11, which aims for a paid Claude and OpenAI model. Groq's page lists 10
+  requests a minute, 100 a day, 8K tokens a minute and 200K a day for each of the two. At v3's
+  estimated 6,000 tokens a call, 200K is about 32 calls a day, so one dev run takes 4 to 5 days;
+  Groq says cached tokens do not count, which could shorten it. To check by a probe: the free
+  plan's real limits, whether one v3 request fits in 8K tokens a minute, and the schema. Groq needs
+  its own adapter.
 - Phase 7: lift the phase 3 plan's Read deny rules (P3-D9) after the final test runs.
 - Phase 7: check whether Gemma 4 26B's reasoning can be turned down (28 s a call in the probe).
 - Phase 6 or 9, `docs/methodology.md`: state that `rescore` accepts a ticket's cost within

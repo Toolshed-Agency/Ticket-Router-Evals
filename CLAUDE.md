@@ -13,13 +13,13 @@ traceable to a committed results file. Credibility is the product. A number that
 in by hand or cannot be reproduced destroys it.
 
 Status as of 2026-12-29: phases 1, 2, 3 (the dataset, version 1.0, frozen) and 4 (the harness),
-phase 5 part 1 (the v1 router, the few-shot list and the development model,
-`gemini-3.1-flash-lite`) and M2 (the dev checks) are done and merged (phase 5 part 1 in pull
-request #11). v2 (phase 5) is built and measured on dev on `phase-5/router-v2`, and waits for its
-review and pull request; v3 follows in its own plan. Phase 1 built the project, its checks and
-CI, and four of the five probes (the Pages domain probe waits for the subdomain and a DNS
-record). Phase 2 added the contracts, the policy, the labelling guide, the scenario list and the rubric draft. The
-design spec is approved and updated with the probe results and the phase 2 contracts:
+phase 5's v1 (with the few-shot list and the development model, `gemini-3.1-flash-lite`) and v2,
+and M2 (the dev checks) are done and merged (v1 in pull request #11, v2 in #12). v3, the last
+router of phase 5, is planned and in progress on `phase-5/router-v3`. Phase 1 built
+the project, its checks and CI, and four of the five probes (the Pages domain probe waits for the
+subdomain and a DNS record). Phase 2 added the contracts, the policy, the labelling guide, the
+scenario list and the rubric draft. The design spec is approved and updated with the probe results
+and the phase 2 contracts:
 [docs/engineering/specs/2026-11-17-ticket-router-evals-design.md](docs/engineering/specs/2026-11-17-ticket-router-evals-design.md).
 Phase 1 plan: [docs/engineering/plans/2026-11-18-phase-1-foundation.md](docs/engineering/plans/2026-11-18-phase-1-foundation.md).
 Phase 2 plan: [docs/engineering/plans/2026-11-19-phase-2-contracts.md](docs/engineering/plans/2026-11-19-phase-2-contracts.md).
@@ -27,6 +27,7 @@ Phase 3 plan: [docs/engineering/plans/2026-12-01-phase-3-dataset.md](docs/engine
 Phase 4 plan: [docs/engineering/plans/2026-12-04-phase-4-harness.md](docs/engineering/plans/2026-12-04-phase-4-harness.md).
 Phase 5 plan (part 1, v1): [docs/engineering/plans/2026-12-07-phase-5-routers.md](docs/engineering/plans/2026-12-07-phase-5-routers.md).
 Phase 5 plan (v2): [docs/engineering/plans/2026-12-28-phase-5-router-v2.md](docs/engineering/plans/2026-12-28-phase-5-router-v2.md).
+Phase 5 plan (v3): [docs/engineering/plans/2026-12-29-phase-5-router-v3.md](docs/engineering/plans/2026-12-29-phase-5-router-v3.md).
 See also [docs/engineering/OPEN-WORK.md](docs/engineering/OPEN-WORK.md).
 
 ## Non-negotiables
