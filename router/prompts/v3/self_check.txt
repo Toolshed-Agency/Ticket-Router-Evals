@@ -5,7 +5,7 @@ Check the ticket against the rules below, then answer each from what the ticket 
 - legal_threat: escalation rule 2 applies
 - security_concern: escalation rule 3 applies
 - unclear_request: escalation rule 4 applies
-- same_problem_before: the ticket says they have written before about the same problem
+- same_problem_before: the customer's own words say they wrote before about the same problem
 - clearly_frustrated: the customer is clearly frustrated
 {rules}
 The examples show the final decision, escalate_to_human, which is worked out from your answers.
