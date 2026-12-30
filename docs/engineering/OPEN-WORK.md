@@ -79,6 +79,9 @@ Everything still to do. Items leave this file when they ship. As of 2026-12-29.
   the cache (a daily quota, retries used up, `--max-cost` reached), not failed (P4-D13).
 - Phase 4 known pitfall: when a real daily-quota 429 from Gemini first appears, record its body as
   a test fixture; the per-day check rests on the quota id seen only for the per-minute case.
+  First seen 2026-12-29 (v3 tuning round 2, at 73 of 142 tickets): the check worked, and the run
+  stopped as incomplete with exit 3. Only its message was printed, so the full body is still to be
+  recorded.
 - Noted, not done: frozen models hold lists, so `issues.append()` still works on a frozen model.
   Tuples would make them immutable without changing the published JSON contract, so this can be
   changed later without breaking any file.
@@ -144,6 +147,10 @@ Everything still to do. Items leave this file when they ship. As of 2026-12-29.
   to `main` can cancel each other's CI runs; CI jobs have no display names; probe scripts send the
   prompt file's header comment; the phase 1 plan's execution log is empty and it cites internal
   asks; no uv version pin for laptops (a sticky choice).
+- [ ] Report **false alarms** as their own score, beside P1 recall (asked for on
+      2026-12-29): the tickets given P1 whose gold label is not P1. Recall alone flatters v1, which
+      catches 14 of 14 dev P1s but has 22 false alarms (v2 has 1). No metric in spec section 8
+      covers it, so it needs a spec line and a harness metric before the final runs (phase 7).
 
 ## Possible add-ons
 
