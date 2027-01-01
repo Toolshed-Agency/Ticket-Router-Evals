@@ -16,6 +16,7 @@ from harness.model import (
     ModelClient,
     ProviderFatal,
     RunIncomplete,
+    Spend,
     recording,
     repeat_number,
 )
@@ -296,3 +297,22 @@ def test_the_key_is_never_cached_or_recorded(tmp_path: Path) -> None:
 def test_provider_and_model(tmp_path: Path) -> None:
     client, _, _ = make(tmp_path, [])
     assert (client.provider, client.model) == ("gemini", MODEL)
+
+
+def test_two_clients_can_share_one_spend_limit(tmp_path: Path) -> None:
+    # --max-cost covers the router and the judge together (phase 6 plan, Task 3).
+    spend = Spend(2.5 * THINKING_COST)
+    one, _, _ = make(tmp_path, [gemini_reply("thinking")] * 2, spend=spend)
+    two, fake, _ = make(tmp_path, [gemini_reply("thinking")] * 2, spend=spend)
+    one.generate(ask("one"))
+    two.generate(ask("two"))
+    with pytest.raises(RunIncomplete, match="max-cost"):
+        two.generate(ask("three"))
+    with pytest.raises(RunIncomplete, match="max-cost"):
+        one.generate(ask("four"))
+    assert len(fake.sent) == 1
+
+
+def test_one_way_to_give_a_spend_limit(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="not both"):
+        make(tmp_path, [], spend=Spend(1.0), max_cost_usd=1.0)

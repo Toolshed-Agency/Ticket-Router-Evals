@@ -19,6 +19,7 @@ from harness.results import ResultsFile, read_results
 from harness.transport import HttpResponse, RequestsTransport
 from tests import REPO_ROOT
 from tests.fake_transport import FakeTransport, gemini_reply, google_error
+from tests.test_judge import reply as judged_reply
 
 FIXTURE = Path(__file__).parent / "fixtures" / "tickets.jsonl"
 MODEL = "gemini-3.5-flash-lite"
@@ -29,8 +30,9 @@ LANGFUSE = {
     "LANGFUSE_BASE_URL": "https://langfuse.example",
 }
 GITHUB = ("GITHUB_ACTIONS", "GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID")
-RUN = ["run", "--router", "tests.fake_router:FakeRouter", "--model", MODEL]
+RUN = ["run", "--router", "tests.fake_router:FakeRouter", "--model", MODEL, "--no-judge"]
 ON_FILE = [*RUN, "--data", "tickets.jsonl"]
+JUDGED = [a for a in ON_FILE if a != "--no-judge"]  # the default
 
 
 def git(root: Path, *args: str) -> None:
@@ -299,7 +301,7 @@ def test_switches_reach_the_router_and_the_run_id(
     repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     serve(monkeypatch, all_gold())
-    argv = ["run", "--router", "tests.fake_router:SwitchedRouter", "--model", MODEL]
+    argv = ["run", "--router", "tests.fake_router:SwitchedRouter", "--model", MODEL, "--no-judge"]
     assert cli.main([*argv, "--data", "tickets.jsonl", "--switch", "self_check=off"]) == 0
     results = only_result(repo)
     assert results.provenance.switches_off == ["self_check"]
@@ -384,6 +386,105 @@ def test_an_existing_results_file_is_never_overwritten(
     assert cli.main(ON_FILE) == 1
     assert "exists" in capsys.readouterr().err
     assert written(repo)[0].read_bytes() == before
+
+
+# --- run with the judge (phase 6 plan, P6-D3) ----------------------------------------------------
+
+
+def with_rubric(root: Path) -> None:
+    for name in ("evals/rubric.md", "context/policies.md"):
+        (root / name).parent.mkdir()
+        shutil.copyfile(REPO_ROOT / name, root / name)
+
+
+def all_judged() -> list[HttpResponse | Exception]:
+    return [
+        judged_reply(coverage=[True] * n) if (n := len(r.gold.issues)) > 1 else judged_reply()
+        for r in records()
+    ]
+
+
+def test_a_run_judges_by_default(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with_rubric(repo)
+    fake = serve(monkeypatch, [*all_gold(), *all_judged()])
+    argv = ["gemini-3.1-flash-lite" if a == MODEL else a for a in JUDGED]
+    assert cli.main(argv) == 0
+    # Every ticket is routed before any draft is judged, each by its own model.
+    models = [s.url.rpartition("/")[2].partition(":")[0] for s in fake.sent]
+    assert models == ["gemini-3.1-flash-lite"] * 12 + [MODEL] * 12
+    results = only_result(repo)
+    assert all(t.judged for t in results.tickets)
+    assert results.provenance.judge_model == MODEL
+    assert [p.model for p in results.provenance.prices] == ["gemini-3.1-flash-lite", MODEL]
+    assert "judged 12 of 12 drafts" in capsys.readouterr().err
+    [path] = written(repo)
+    assert cli.main(["rescore", str(path)]) == 0
+
+
+def test_the_run_says_which_tickets_were_not_judged(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with_rubric(repo)
+    serve(monkeypatch, [*all_gold(), gemini_reply("blocked"), *all_judged()[1:]])
+    assert cli.main(JUDGED) == 0
+    assert "judged 11 of 12 drafts; not judged: LDG-9001" in capsys.readouterr().err
+
+
+def test_no_judge_makes_no_judge_call(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = serve(monkeypatch, all_gold())  # no rubric in this repo: it is not needed
+    assert cli.main(ON_FILE) == 0
+    assert len(fake.sent) == 12
+    results = only_result(repo)
+    assert not any(t.judged for t in results.tickets)
+    assert results.provenance.judge_model is None
+
+
+def test_a_missing_rubric_is_refused_before_any_call(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake = serve(monkeypatch, all_gold())
+    assert cli.main(JUDGED) == 1
+    assert "rubric.md" in capsys.readouterr().err
+    assert fake.sent == []
+
+
+def test_max_cost_covers_the_router_and_the_judge(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Routing costs 12 x 0.000155 = 0.00186 USD and one judge call 0.000186: the second judge call
+    # could pass 0.0021, so it is never made.
+    with_rubric(repo)
+    fake = serve(monkeypatch, [*all_gold(), *all_judged()])
+    assert cli.main([*JUDGED, "--max-cost", "0.0021"]) == 3
+    assert len(fake.sent) == 13
+    assert written(repo) == []
+
+
+def test_a_stopped_judge_resumes_from_the_cache(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with_rubric(repo)
+    serve(monkeypatch, [*all_gold(), *all_judged()[:5], gemini_reply("daily_quota", 429)])
+    assert cli.main(JUDGED) == 3
+    assert written(repo) == []
+    fake = serve(monkeypatch, all_judged()[5:])
+    assert cli.main(JUDGED) == 0
+    assert len(fake.sent) == 7
+
+
+def test_the_judges_calls_are_traced_under_their_ticket(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with_rubric(repo)
+    memory = trace_into(monkeypatch)
+    serve(monkeypatch, [*all_gold(), *all_judged()])
+    assert cli.main(JUDGED) == 0
+    spans = memory.get_finished_spans()
+    calls = [s for s in spans if s.name != "ticket"]
+    assert len(calls) == 24
+    assert all(s.parent is not None for s in calls)
 
 
 # --- validate-data, rescore, compare -------------------------------------------------------------

@@ -14,22 +14,30 @@ from pydantic import JsonValue
 
 from evals.dataset import TicketRecord, load_tickets
 from evals.freeze import lock_line, write_jsonl
+from evals.judge import CRITERIA
 from evals.metrics import aggregates
 from evals.run import (
     GitState,
+    Judging,
     Population,
     Refused,
     assemble,
     git_state,
+    judge_drafts,
     load_population,
     rescore,
     with_added_metrics,
 )
 from harness.model import ModelClient
-from harness.results import ResultsFile, read_results, write_results
+from harness.results import ResultsFile, TicketResult, Verdict, read_results, write_results
 from harness.runner import Outcome
-from tests.fake_transport import gemini_reply
+from harness.transport import HttpResponse
+from tests import REPO_ROOT
+from tests.fake_transport import FakeTransport, gemini_reply
+from tests.test_judge import make as make_judge
+from tests.test_judge import reply as judged_reply
 from tests.test_model import PRICE, ask, make
+from tests.test_router_v2 import SETTINGS, gemini_text
 
 FIXTURE = Path(__file__).parent / "fixtures" / "tickets.jsonl"
 AT = datetime(2026, 12, 4, 9, 30, 0, tzinfo=UTC)
@@ -618,3 +626,153 @@ def test_rescore_needs_the_runs_price(tmp_path: Path) -> None:
     provenance = results.provenance.model_copy(update={"prices": []})
     differences = rescore(tmp_path, results.model_copy(update={"provenance": provenance}))
     assert differences == ["provenance.prices: no price for gemini/gemini-3.5-flash-lite"]
+
+
+# --- the judge (phase 6 plan, Task 3) ------------------------------------------------------------
+
+JUDGE_COST: Final = (120 * 0.30 + 60 * 2.50) / 1_000_000
+
+
+def judging(tmp_path: Path, pop: Population) -> tuple[Judging, FakeTransport]:
+    """Every draft judged: LDG-9001 fails on tone; LDG-9003, with two issues, has one covered;
+    LDG-9005 gets no valid reply, so it is not judged; LDG-9006 has no draft."""
+    replies: list[HttpResponse] = []
+    for ticket_id in sorted(pop.records):
+        if ticket_id == "LDG-9001":
+            replies.append(judged_reply("appropriate_tone"))
+        elif ticket_id == "LDG-9003":
+            replies.append(judged_reply(coverage=[True, False]))
+        elif ticket_id == "LDG-9005":
+            replies += [gemini_text("no"), gemini_text("still no")]
+        elif ticket_id != "LDG-9006":
+            replies.append(judged_reply())
+    judge, fake, _ = make_judge(tmp_path / "judge", *replies)
+    seen: list[str] = []
+    found = judge_drafts(judge, pop, outcomes(pop), seen.append)
+    assert seen == sorted(pop.records)
+    return found, fake
+
+
+def judged_run(tmp_path: Path) -> tuple[Population, ResultsFile]:
+    found, _ = judging(tmp_path, population(tmp_path))
+    return build(tmp_path, judging=found)
+
+
+def test_judged_tickets_are_stored(tmp_path: Path) -> None:
+    _, results = judged_run(tmp_path)
+    by_id = {t.ticket_id: t for t in results.tickets}
+
+    first = by_id["LDG-9001"]
+    assert [(v.criterion, v.passed) for v in first.verdicts] == [
+        (c, c != "appropriate_tone") for c in CRITERIA
+    ]
+    assert (first.judge_input_tokens, first.judge_output_tokens) == (120, 60)
+    assert first.judge_cost_usd == pytest.approx(JUDGE_COST)
+    assert first.coverage is None
+    assert by_id["LDG-9003"].coverage == [True, False]
+
+    lost = by_id["LDG-9005"]  # the format: every judge field is null on a ticket not judged
+    assert not lost.judged
+    assert (lost.judge_input_tokens, lost.judge_output_tokens, lost.judge_cost_usd) == (None,) * 3
+
+    invalid = by_id["LDG-9006"]
+    assert [v.passed for v in invalid.verdicts] == [False] * 4
+    assert (invalid.judge_input_tokens, invalid.judge_cost_usd) == (0, 0.0)
+
+
+def test_the_judge_never_changes_a_routers_numbers(tmp_path: Path) -> None:
+    _, results = judged_run(tmp_path)
+    _, plain = build(tmp_path)
+    for with_judge, without in zip(results.tickets, plain.tickets, strict=True):
+        for field in ("latency_ms", "cost_usd", "input_tokens", "output_tokens", "passed"):
+            assert getattr(with_judge, field) == getattr(without, field)
+    kept = {(a.metric, a.group): a for a in results.aggregates}
+    assert all(kept[(a.metric, a.group)] == a for a in plain.aggregates)
+    assert kept[("draft.appropriate_tone", "overall")].n == 11
+    assert kept[("issue_coverage", "overall")].value == 0.5
+
+
+def test_provenance_says_which_judge(tmp_path: Path) -> None:
+    pop = population(tmp_path)
+    found, _ = judging(tmp_path, pop)
+    _, results = build(tmp_path, judging=found)
+    p = results.provenance
+    assert p.judge_model == "gemini-3.5-flash-lite"
+    assert p.rubric_sha256 == lf_sha256(REPO_ROOT / "evals" / "rubric.md")
+    assert p.request_settings["judge"] == SETTINGS | {"prompt_sha256": found.judge.prompt_sha256}
+    assert p.request_settings["judge_retry"] == SETTINGS
+    assert "route" in p.request_settings
+    assert p.prices == [PRICE]  # the same model routed and judged: one entry
+
+
+def test_the_judges_summary_counts_what_was_not_judged(tmp_path: Path) -> None:
+    found, fake = judging(tmp_path, population(tmp_path))
+    assert found.not_judged == ["LDG-9005"]
+    assert len(fake.sent) == 12  # ten judged, and two tries at LDG-9005
+    assert found.cost_usd == pytest.approx(12 * JUDGE_COST)  # the two tries were paid for
+
+
+def test_every_ticket_needs_a_judgement(tmp_path: Path) -> None:
+    pop = population(tmp_path)
+    found, _ = judging(tmp_path, pop)
+    fewer = {i: j for i, j in found.judgements.items() if i != "LDG-9012"}
+    with pytest.raises(ValueError, match="LDG-9012"):
+        build(tmp_path, judging=replace(found, judgements=fewer))
+
+
+def changed(pop: Population, results: ResultsFile, ticket_id: str, **changes: Any) -> ResultsFile:
+    """One ticket changed, with the aggregates recomputed, so they cannot give it away."""
+    tickets: list[TicketResult] = [
+        t.model_copy(update=changes) if t.ticket_id == ticket_id else t for t in results.tickets
+    ]
+    rows = aggregates(pop.records, tickets)
+    return results.model_copy(update={"tickets": tickets, "aggregates": rows})
+
+
+def test_a_judged_run_rescores(tmp_path: Path) -> None:
+    _, results = judged_run(tmp_path)
+    assert rescore(tmp_path, read_results(written(tmp_path, results))) == []
+
+
+def test_rescore_finds_an_edited_verdict(tmp_path: Path) -> None:
+    _, results = judged_run(tmp_path)
+    tickets = list(results.tickets)
+    verdicts = [v.model_copy(update={"passed": True}) for v in tickets[0].verdicts]
+    tickets[0] = tickets[0].model_copy(update={"verdicts": verdicts})
+    differences = rescore(tmp_path, results.model_copy(update={"tickets": tickets}))
+    assert any("draft.appropriate_tone (overall)" in d for d in differences)
+    assert any("draft_score (overall)" in d for d in differences)
+
+
+PASSES: Final = [Verdict(criterion=c, passed=True, reason="Edited.") for c in CRITERIA]
+
+
+@pytest.mark.parametrize(
+    ("ticket_id", "changes", "said"),
+    [
+        ("LDG-9001", {"judge_cost_usd": 0.0}, "judge_cost_usd stored 0.0, recomputed 0.000186"),
+        ("LDG-9001", {"judge_output_tokens": None}, "judge_cost_usd stored 0.000186"),
+        ("LDG-9005", {"judge_cost_usd": 0.1}, "judge_cost_usd stored 0.1, recomputed None"),
+        ("LDG-9001", {"verdicts": PASSES[:3]}, "verdicts"),
+        ("LDG-9001", {"coverage": [True]}, "coverage"),
+        ("LDG-9003", {"coverage": None}, "coverage"),
+        ("LDG-9003", {"coverage": [True]}, "coverage"),
+        ("LDG-9005", {"coverage": [True]}, "coverage"),
+        ("LDG-9006", {"verdicts": PASSES}, "no draft"),
+    ],
+)
+def test_rescore_finds_an_edited_judgement(
+    tmp_path: Path, ticket_id: str, changes: dict[str, Any], said: str
+) -> None:
+    pop, results = judged_run(tmp_path)
+    [difference] = rescore(tmp_path, changed(pop, results, ticket_id, **changes))
+    assert difference.startswith(f"{ticket_id}: ")
+    assert said in difference
+
+
+def test_rescore_needs_the_judges_price(tmp_path: Path) -> None:
+    _, results = judged_run(tmp_path)
+    other = PRICE.model_copy(update={"model": "another-router-model"})
+    provenance = results.provenance.model_copy(update={"model": other.model, "prices": [other]})
+    differences = rescore(tmp_path, results.model_copy(update={"provenance": provenance}))
+    assert differences == ["provenance.prices: no price for the judge, gemini-3.5-flash-lite"]

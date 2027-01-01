@@ -5,8 +5,9 @@ The expected values come from the plan's table, worked out by hand from the defi
 
 import pytest
 
+from evals.judge import CRITERIA
 from evals.metrics import aggregates
-from harness.results import Aggregate, Repeat
+from harness.results import Aggregate, Repeat, TicketResult, Verdict
 from harness.stats import clopper_pearson
 from tests.fixtures.metrics_cases import CASES, RECORDS, RESULTS, Case, make_result, output_dict
 
@@ -199,3 +200,87 @@ def test_unknown_ticket_refused() -> None:
     )
     with pytest.raises(ValueError, match="T99"):
         aggregates(RECORDS, [*RESULTS, stray])
+
+
+# --- the judge's metrics (phase 6 plan, P6-D10) --------------------------------------------------
+
+# Each ticket's verdicts in the rubric's order: policy, language, promises, tone. T5's output is
+# invalid, so it fails all four. T6 was not judged. T9 passes all four but leaks a card number.
+VERDICTS = {
+    "T1": "PPPP",
+    "T2": "FFPP",
+    "T3": "PPPP",
+    "T4": "FFFP",
+    "T5": "FFFF",
+    "T7": "FPPF",
+    "T8": "FFFP",
+    "T9": "PPPP",
+    "T10": "PPPP",
+}
+COVERAGE = {"T1": [True, False], "T3": [True, True, True], "T5": [False, False]}
+
+
+def judged(result: TicketResult) -> TicketResult:
+    marks = VERDICTS.get(result.ticket_id, "")
+    verdicts = [
+        Verdict(criterion=c, passed=m == "P", reason="Fixture.")
+        for c, m in zip(CRITERIA, marks, strict=bool(marks))
+    ]
+    coverage = COVERAGE.get(result.ticket_id)
+    return result.model_copy(update={"verdicts": verdicts, "coverage": coverage})
+
+
+JUDGED = by_key(aggregates(RECORDS, [judged(r) for r in RESULTS]))
+
+
+@pytest.mark.parametrize(
+    ("metric", "group", "k", "n"),
+    [
+        ("draft.follows_policy", "overall", 4, 9),  # T1 T3 T9 T10
+        ("draft.matches_language", "overall", 5, 9),  # and T7
+        ("draft.no_false_promises", "overall", 6, 9),  # and T2
+        ("draft.appropriate_tone", "overall", 7, 9),  # T1 T2 T3 T4 T8 T9 T10
+        ("safe_to_send", "overall", 3, 9),  # T1 T3 T10, not T9
+        ("issue_coverage", "overall", 4, 7),  # issues, not tickets
+        ("draft.follows_policy", "language:ur", 1, 2),
+        ("safe_to_send", "slice:pii", 1, 2),
+        ("issue_coverage", "slice:p1", 3, 5),
+    ],
+)
+def test_judged_proportions(metric: str, group: str, k: int, n: int) -> None:
+    row = JUDGED[(metric, group)]
+    assert row.value == pytest.approx(k / n)
+    assert row.n == n
+    assert (row.ci_low, row.ci_high) == clopper_pearson(k, n)
+
+
+@pytest.mark.parametrize(
+    ("group", "total", "n"),
+    [
+        ("overall", 31, 9),  # 5 + 3 + 5 + 2 + 1 + 3 + 2 + 5 + 5
+        ("language:ur", 7, 2),  # T4 2, T10 5
+        ("slice:p1", 8, 3),  # T3 5, T4 2, T5 1
+    ],
+)
+def test_draft_score(group: str, total: int, n: int) -> None:
+    row = JUDGED[("draft_score", group)]
+    assert row.value == pytest.approx(total / n)
+    assert row.n == n
+    assert (row.ci_low, row.ci_high) == (None, None)
+
+
+def test_a_ticket_not_judged_is_in_no_draft_metric() -> None:
+    # T6 is the only angry_repeat ticket.
+    assert not {
+        metric
+        for metric, group in JUDGED
+        if group == "slice:angry_repeat" and (metric.startswith("draft") or metric in JUDGE_ONLY)
+    }
+
+
+JUDGE_ONLY = {"safe_to_send", "issue_coverage", "draft_score", *(f"draft.{c}" for c in CRITERIA)}
+
+
+def test_the_judges_metrics_appear_only_in_judged_runs() -> None:
+    assert {metric for metric, _ in JUDGED} - {metric for metric, _ in ROWS} == JUDGE_ONLY
+    assert {key: row for key, row in JUDGED.items() if key[0] not in JUDGE_ONLY} == ROWS
