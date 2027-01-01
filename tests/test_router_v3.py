@@ -17,6 +17,7 @@ from harness.cache import ResponseCache
 from harness.contracts import InvalidOutput
 from harness.model import ModelClient
 from harness.providers.gemini import GeminiAdapter
+from harness.results import read_results
 from harness.runner import run
 from harness.transport import HttpResponse
 from router import v3
@@ -41,6 +42,7 @@ from tests.test_router_v2 import (
 
 PROMPTS: Final = REPO_ROOT / "router" / "prompts"
 GENERATED: Final = PROMPTS / "v3" / "generated"
+RUN: Final = REPO_ROOT / "results" / "20270101t044414z-v3-gemini-3-1-flash-lite-dev-x3.json"
 CHECKS: Final = (
     "legal_threat",
     "security_concern",
@@ -183,6 +185,15 @@ def test_prompt_hash_covers_every_file(tmp_path: Path, monkeypatch: pytest.Monke
         seen.add(V3Router(client).prompt_sha256)
         path.write_bytes(good)
     assert len(seen) == 1 + len(names)
+
+
+def test_prompt_is_the_one_its_run_measured(tmp_path: Path) -> None:
+    # Tuning has ended (P5-D34): what v3 sends must stay what was scored. A later change to v3
+    # needs a new dev run, and this names it.
+    measured = read_results(RUN).provenance
+    assert (measured.router, measured.switches_off) == ("v3", [])
+    router = V3Router(client_for(tmp_path, FakeTransport([])))
+    assert router.prompt_sha256 == measured.prompt_sha256
 
 
 def test_an_unknown_switch_is_refused(tmp_path: Path) -> None:
