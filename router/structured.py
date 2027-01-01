@@ -82,6 +82,9 @@ class StructuredPrompt[R: BaseModel]:
     # is what makes the ticket not valid on the first try.
     purpose: str = "route"
     retry_purpose: str = "retry"
+    # Settings are recorded in a run's provenance, so they are not part of the hash either.
+    max_output_tokens: int = MAX_OUTPUT_TOKENS
+    thinking_level: str | None = None
 
     @property
     def sha256(self) -> str:
@@ -99,7 +102,8 @@ class StructuredPrompt[R: BaseModel]:
                 purpose=purpose,
                 response_schema=self.schema,
                 temperature=0.0,
-                max_output_tokens=MAX_OUTPUT_TOKENS,
+                max_output_tokens=self.max_output_tokens,
+                thinking_level=self.thinking_level,
             )
         )
         # Blocked or empty: a retry would need an empty model turn, which may be refused and stop

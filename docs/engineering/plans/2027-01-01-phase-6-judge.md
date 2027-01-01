@@ -56,7 +56,8 @@ section 8 (draft quality, issue coverage) and section 10 (the judge).
 
 ## Decisions
 
-**All approved on 2027-01-01** (CLAUDE.md, Decision tiers). P6-D15 was added the same day, in Task 1.
+**All approved on 2027-01-01** (CLAUDE.md, Decision tiers). P6-D15 and P6-D16 were added the same day, in
+Tasks 1 and 4.
 
 | # | Decision | Instead of | Why |
 |---|---|---|---|
@@ -75,6 +76,7 @@ section 8 (draft quality, issue coverage) and section 10 (the judge).
 | P6-D13 | **About 30 boundary cases come first** (`evals/calibration/cases.jsonl`): short invented tickets and drafts, each with its expected verdicts, in all four languages. They are approved before the rubric is touched, and the judge is tried on them, never on dev drafts, while its instructions are written | Try the judge on the drafts it will be calibrated on | CLAUDE.md, "Cases before rules". Tuning on the 40 would flatter the agreement |
 | P6-D14 | **The format for re-run coverage verdicts (P4-D3) waits again** until a gold `issues` label is corrected | Define it now | No label has been corrected, so nothing needs it. The OPEN-WORK item stays |
 | P6-D15 | **A reply to a `mixed` ticket may use either of the ticket's languages, or both** (Areeba, 2027-01-01, on the boundary cases; replaces P6-D2) | P6-D2: only the language of the issue that decided the team | The customer wrote in both languages, so can read either. Decided before any draft was judged. It makes `matches_language` easier to pass on mixed tickets |
+| P6-D16 | **The judge thinks before it answers:** thinking level `high`, and a limit of 8,192 output tokens, since thinking counts toward it (Areeba, 2027-01-01, after Task 4's four changes) | The model's default, `minimal`; accepting 28 of 33; another judge model | Without it the judge misread drafts in ways no wording fixed. Same model, still free |
 
 **Who grades:** Areeba Shehbaz, agreed on 2027-01-01 (D12: one person who reads English, Urdu
 script and Roman Urdu). About 80 minutes for the 40 drafts, and about 40 more for each revision, at most two.
@@ -102,7 +104,8 @@ All on the judge's own quota. The router makes no call.
 | Each rubric revision: every draft judged again | 426 |
 
 **2 days of the free tier, and up to 4 with both revisions, at $0.** At the list price, one round of
-426 is **about $0.70, an estimate** from about 3,500 tokens in and 200 out per draft.
+426 is **about $2.85, an estimate** from the boundary cases with thinking on (P6-D16): about 3,600 tokens
+in and 2,200 out per draft.
 
 ## Tasks
 
@@ -143,10 +146,29 @@ All on the judge's own quota. The router makes no call.
 
 ### Task 4: First live calls
 
-- [ ] **Step 1:** one call checks the judge's limits and that it accepts the reply schema.
-- [ ] **Step 2:** run the judge on the boundary cases. Log every wrong verdict. Change only
+- [x] **Step 1:** one call checks the judge's limits and that it accepts the reply schema.
+- [x] **Step 2:** run the judge on the boundary cases. Log every wrong verdict. Change only
   `judge.txt`, at most 4 times.
-- [ ] **Step 3:** 27 of 30 right, or the same share, is enough to go on. If not, **stop and ask**.
+- [x] **Step 3:** 27 of 30 right, or the same share, is enough to go on. If not, **stop and ask**.
+
+**The rounds (2027-01-01).** Cases fully right out of 33, every verdict and coverage mark counted;
+30 of 33 is the share step 3 asks for. Each letter is a wrong verdict: P `follows_policy`, L
+`matches_language`, N `no_false_promises`, T `appropriate_tone`; + means too strict, - too lenient.
+
+| Round | `judge.txt` | Cases right | Verdicts right | Wrong verdicts |
+|---|---|---|---|---|
+| 1 | as Task 2 wrote it | 26 | 123 of 132 | J10 N+, J12 P+, J20 T-, J21 P-, J25 N+ T+, J26 P- N-, J33 L- |
+| 2 | change 1: how to check each criterion | 25 | 124 | J08 P+, J10 N+, J13 P+, J19 P+, J20 T-, J25 T+, J27 P+, J33 L- |
+| 3 | change 2: what never fails a policy check; reasons quote the draft | 28 | 127 | J13 P+, J16 L-, J20 T-, J25 T+, J33 L- |
+| 4 | change 3: the language check by label; tone read without the ticket | 28 | 127 | J10 N+, J16 L-, J20 T-, J27 P+, J33 L- |
+| 5 | change 4: the decision built into each reason | 25 | 123 | J06 P-, J14 T-, J18 P-, J20 T-, J21 P-, J26 P- N-, J29 L+, J31 L+ |
+| 6 | change 3's text, with thinking `high` (P6-D16) | **31** | 130 | J19 P+, J21 T+ |
+
+Change 3's text is kept (rounds 3 and 4 tie). All coverage marks were right in every round. J20 was
+wrong in the first five: the judge quotes the ticket's words as if they were the draft's. By criterion, round 4
+is right on 32, 31, 32 and 32 of 33, in the rubric's order; round 6 on 32, 33, 33 and 32.
+The instructions and the setting were chosen on these 33 cases, so 31 flatters the judge; the 40 graded
+drafts are the fair measure.
 
 ### Task 5: The person grades (P6-D11, P6-D12)
 
@@ -207,3 +229,5 @@ grades and the judged runs stay in the history.
 | 2027-01-01 | 1 | 33 boundary cases drafted, in `evals/calibration/cases.jsonl`; every criterion passes and fails at least once in each language. They showed the rubric was unclear in 7 places | Areeba approved the marks, two of them changed: a mixed ticket may be answered in either language (P6-D15). The rubric's wording was approved and applied |
 | 2027-01-01 | 2 | `evals/judge.py` and four files in `evals/prompts/`, tested with the fake transport; no live call yet. The one call and retry are v2's and v3's own (`router/structured.py`), whose prompt hashes are unchanged | Shaped: the predicted issues are wrapped as data too, since an injected ticket can reach them. An invalid router output on a ticket with 2 or more issues covers none of them (spec section 8). A blocked or empty judge reply is not retried, as for v2 (P5-D14) |
 | 2027-01-01 | 3 | The metrics of P6-D10, judging in `run` with `--no-judge`, one `--max-cost` limit for both models, and `rescore` for judged files. All 14 committed results files still rescore clean. No live call | Shaped: the format says the judge's fields are null on a ticket that was not judged, so the cost of its failed calls is only in the total `run` prints. `rescore` also refuses a judgement with the wrong criteria, the wrong number of coverage marks, or a pass without a draft. Until the grades are committed (Task 5), dev runs need `--no-judge`, or they would show draft scores to the grader (P6-D12) |
+| 2027-01-01 | 4 | The judge's model accepts the reply schema, and its limit of 15 requests a minute is confirmed by its own error message; 500 a day was not reached, so not checked. Five rounds on the boundary cases, about 180 requests on the free tier (about $0.23 at list price). Best: 28 of 33 | **Stopped at step 3:** under 30 of 33 after the 4 changes allowed. What to do next is asked |
+| 2027-01-01 | 4 | One more round with thinking on: 31 of 33, over the bar. 34 requests, $0.22 at list price | P6-D16. Shaped: the level (`high`) and the limit were fixed before the round was run. Task 5 is next |

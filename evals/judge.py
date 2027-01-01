@@ -26,6 +26,8 @@ from router.structured import StructuredPrompt, prompt_file, response_schema
 from router.wrapper import escape_marks
 
 JUDGE_MODEL: Final = "gemini-3.5-flash-lite"  # P6-D1: the same for every run
+THINKING_LEVEL: Final = "high"  # P6-D16
+MAX_OUTPUT_TOKENS: Final = 8192  # thinking counts toward it
 PROMPTS: Final = Path(__file__).parent / "prompts"
 RUBRIC: Final = Path("evals/rubric.md")
 POLICY: Final = Path("context/policies.md")
@@ -129,6 +131,8 @@ class Judge:
             reply=reply,
             purpose="judge",
             retry_purpose="judge_retry",
+            max_output_tokens=MAX_OUTPUT_TOKENS,
+            thinking_level=THINKING_LEVEL,
         )
 
     def judge(self, record: TicketRecord, output: RouterOutput | None) -> Judgement:
