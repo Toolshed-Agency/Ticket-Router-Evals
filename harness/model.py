@@ -77,6 +77,27 @@ def recording() -> Generator[list[CallRecord]]:
         _records.reset(token)
 
 
+class Spend:
+    """What new calls have cost so far, against a limit in USD (None: no limit). Clients that share
+    one are held to one limit together."""
+
+    def __init__(self, limit_usd: float | None = None) -> None:
+        self._limit = limit_usd
+        self._spent = 0.0
+        self._largest = 0.0
+
+    def check(self) -> None:
+        """P4-D14: stop before a call that could take the spend past the limit."""
+        if self._limit is not None and self._spent + self._largest > self._limit:
+            raise RunIncomplete(
+                f"--max-cost {self._limit} USD reached: spent {self._spent:.6f} USD"
+            )
+
+    def add(self, cost_usd: float) -> None:
+        self._spent += cost_usd
+        self._largest = max(self._largest, cost_usd)
+
+
 class ModelClient:
     def __init__(
         self,
@@ -91,7 +112,10 @@ class ModelClient:
         rng: Callable[[], float] = random.random,
         clock: Callable[[], float] = time.perf_counter,
         tracer: Tracer | None = None,
+        spend: Spend | None = None,
     ) -> None:
+        if spend is not None and max_cost_usd is not None:
+            raise ValueError("give max_cost_usd or a shared spend, not both")
         if (price.provider, price.model) != (adapter.provider, model):
             raise ValueError(
                 f"the price entry is for {price.provider}/{price.model}, "
@@ -103,14 +127,12 @@ class ModelClient:
         self._transport = transport
         self._cache = cache
         self._key = api_key
-        self._max_cost = max_cost_usd
+        self._spend = Spend(max_cost_usd) if spend is None else spend
         self._sleep = sleep
         self._rng = rng
         self._clock = clock
         self._tracer = tracer
         self._settings: dict[str, dict[str, JsonValue]] = {}
-        self._spent = 0.0
-        self._largest = 0.0
 
     @property
     def provider(self) -> str:
@@ -154,8 +176,7 @@ class ModelClient:
             self._cache.put(key, entry)
         reply, cost = entry.reply, self._cost(entry.reply)
         if not cached:
-            self._spent += cost
-            self._largest = max(self._largest, cost)
+            self._spend.add(cost)
         record = CallRecord(
             purpose=request.purpose,
             cached=cached,
@@ -182,11 +203,7 @@ class ModelClient:
         return response
 
     def _call(self, url: str, headers: dict[str, str], body: bytes) -> CacheEntry:
-        # P4-D14: stop before a call that could take the spend past the limit.
-        if self._max_cost is not None and self._spent + self._largest > self._max_cost:
-            raise RunIncomplete(
-                f"--max-cost {self._max_cost} USD reached: spent {self._spent:.6f} USD"
-            )
+        self._spend.check()
         for attempt in range(1, MAX_ATTEMPTS + 1):
             sent = self._clock()
             try:

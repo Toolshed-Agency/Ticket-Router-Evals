@@ -2,19 +2,25 @@
 
 `load_population` reads the tickets a run scores, `assemble` turns the runner's outcomes into a
 `ResultsFile`, and `rescore` rebuilds the run's population and recomputes its scores and
-aggregates from today's ticket file, listing every difference (P4-D18, P4-D19).
+aggregates from today's ticket file, listing every difference (P4-D18, P4-D19). `judge_drafts`
+grades each first draft in between (phase 6 plan, P6-D3).
 """
 
 import hashlib
+import math
 import subprocess
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, Literal
 
+from pydantic import JsonValue
+
 from evals.dataset import TicketRecord, load_tickets, read_dataset_version
 from evals.freeze import DEV, TEST, VERSION, check_lock
+from evals.judge import COVERAGE_FROM, CRITERIA, Judge, Judgement
 from evals.metrics import aggregates
 from evals.scoring import pii_leak, ticket_passed
 from harness.model import ModelClient
@@ -146,8 +152,49 @@ def _output(stored: object) -> RouterOutput | None:
     return None if stored is None else RouterOutput.model_validate(stored)
 
 
-def _ticket_result(record: TicketRecord, outcome: Outcome) -> TicketResult:
+@dataclass(frozen=True)
+class Judging:
+    """A run's judge and what it said about each ticket's first draft, by ticket id."""
+
+    judge: Judge
+    judgements: Mapping[str, Judgement]
+
+    @property
+    def not_judged(self) -> list[str]:
+        return sorted(i for i, j in self.judgements.items() if not j.judged)
+
+    @property
+    def cost_usd(self) -> float:
+        """Every call the judge made, those that gave no valid reply included."""
+        return math.fsum(j.cost_usd for j in self.judgements.values())
+
+
+def judge_drafts(
+    judge: Judge,
+    population: Population,
+    outcomes: Sequence[Outcome],
+    progress: Callable[[str], None],
+    span: Callable[[str], AbstractContextManager[None]] | None = None,
+) -> Judging:
+    """Grade each ticket's first draft. It runs once the routing is over, so nothing it does can
+    reach a ticket's latency or cost. `span` wraps each ticket's calls, for tracing."""
+    judgements: dict[str, Judgement] = {}
+    for outcome in outcomes:
+        progress(outcome.ticket_id)
+        with nullcontext() if span is None else span(outcome.ticket_id):
+            judgements[outcome.ticket_id] = judge.judge(
+                population.records[outcome.ticket_id], _output(outcome.output)
+            )
+    return Judging(judge, judgements)
+
+
+def _ticket_result(
+    record: TicketRecord, outcome: Outcome, judgement: Judgement | None = None
+) -> TicketResult:
     output = _output(outcome.output)
+    # The format: every judge field is null on a ticket that was not judged, even one the judge was
+    # asked about and gave no valid reply for.
+    given = judgement if judgement is not None and judgement.judged else None
     return TicketResult(
         ticket_id=outcome.ticket_id,
         output=outcome.output,
@@ -158,12 +205,12 @@ def _ticket_result(record: TicketRecord, outcome: Outcome) -> TicketResult:
         output_tokens=outcome.output_tokens,
         cost_usd=outcome.cost_usd,
         cached=outcome.cached,
-        verdicts=[],
-        judge_input_tokens=None,
-        judge_output_tokens=None,
-        judge_cost_usd=None,
+        verdicts=[] if given is None else list(given.verdicts),
+        judge_input_tokens=None if given is None else given.input_tokens,
+        judge_output_tokens=None if given is None else given.output_tokens,
+        judge_cost_usd=None if given is None else given.cost_usd,
         pii_leak=pii_leak(record, output),
-        coverage=None,
+        coverage=None if given is None or given.coverage is None else list(given.coverage),
         passed=ticket_passed(record.gold, output),
         repeats=[Repeat(output=o, raw_text=r) for o, r in outcome.repeats],
     )
@@ -182,9 +229,10 @@ def assemble(
     ci_run_url: str | None,
     repeat: int,
     created_at: datetime,
+    judging: Judging | None = None,
 ) -> ResultsFile:
     """The results file for one run: every ticket in the population exactly once, scored, with
-    every aggregate. Tickets are in id order."""
+    every aggregate. Tickets are in id order. `judging` is None for a run without the judge."""
     by_id = {o.ticket_id: o for o in outcomes}
     extra = sorted(by_id.keys() - population.records.keys())
     if extra:
@@ -192,7 +240,19 @@ def assemble(
     missing = sorted(population.records.keys() - by_id.keys())
     if missing or len(by_id) != len(outcomes):
         raise ValueError(f"every ticket needs one outcome; missing: {', '.join(missing)}")
-    tickets = [_ticket_result(population.records[i], by_id[i]) for i in sorted(by_id)]
+    judgements: Mapping[str, Judgement] = {} if judging is None else judging.judgements
+    if judging is not None and judgements.keys() != by_id.keys():
+        wrong = ", ".join(sorted(judgements.keys() ^ by_id.keys()))
+        raise ValueError(f"every ticket needs one judgement: {wrong}")
+    tickets = [
+        _ticket_result(population.records[i], by_id[i], judgements.get(i)) for i in sorted(by_id)
+    ]
+    settings: dict[str, JsonValue] = dict(client.settings_by_purpose())
+    prices = [client.price]
+    if judging is not None:
+        settings |= judging.judge.request_settings()
+        if judging.judge.client.price != client.price:
+            prices.append(judging.judge.client.price)
     provenance = Provenance(
         git_commit=git.commit,
         git_dirty=git.dirty,
@@ -205,10 +265,10 @@ def assemble(
         prompt_sha256=prompt_sha256,
         model=client.model,
         provider=client.provider,
-        request_settings=dict(client.settings_by_purpose()),
-        judge_model=None,
-        rubric_sha256=None,
-        prices=[client.price],
+        request_settings=settings,
+        judge_model=None if judging is None else judging.judge.client.model,
+        rubric_sha256=None if judging is None else judging.judge.rubric_sha256,
+        prices=prices,
     )
     return ResultsFile.model_validate(
         {
@@ -301,13 +361,18 @@ def _population_differences(
     return differences
 
 
-def _cost(stored: TicketResult, price: PriceEntry) -> float | None:
-    if stored.input_tokens is None or stored.output_tokens is None:
+def _cost(input_tokens: int | None, output_tokens: int | None, price: PriceEntry) -> float | None:
+    if input_tokens is None or output_tokens is None:
         return None
     return (
-        stored.input_tokens * price.input_usd_per_million
-        + stored.output_tokens * price.output_usd_per_million
+        input_tokens * price.input_usd_per_million + output_tokens * price.output_usd_per_million
     ) / 1_000_000
+
+
+def _same_cost(was: float | None, now: float | None) -> bool:
+    if was is None or now is None:
+        return was is now
+    return abs(was - now) <= COST_TOLERANCE_USD
 
 
 def _cost_differences(results: ResultsFile) -> list[str]:
@@ -318,13 +383,47 @@ def _cost_differences(results: ResultsFile) -> list[str]:
         return [f"provenance.prices: no price for {p.provider}/{p.model}"]
     differences: list[str] = []
     for stored in results.tickets:
-        was, now = stored.cost_usd, _cost(stored, price)
-        same = (
-            now is None if was is None else now is not None and abs(was - now) <= COST_TOLERANCE_USD
-        )
-        if not same:
+        was, now = stored.cost_usd, _cost(stored.input_tokens, stored.output_tokens, price)
+        if not _same_cost(was, now):
             differences.append(f"{stored.ticket_id}: cost_usd stored {was}, recomputed {now}")
     return differences
+
+
+def _judge_cost_differences(results: ResultsFile) -> list[str]:
+    """Each ticket's `judge_cost_usd` recomputed the same way, from the judge's own price."""
+    judge = results.provenance.judge_model
+    if judge is None:  # then the format allows no judged ticket
+        return []
+    price = next((e for e in results.provenance.prices if e.model == judge), None)
+    if price is None:
+        return [f"provenance.prices: no price for the judge, {judge}"]
+    differences: list[str] = []
+    for stored in results.tickets:
+        was = stored.judge_cost_usd
+        now = _cost(stored.judge_input_tokens, stored.judge_output_tokens, price)
+        if not _same_cost(was, now):
+            differences.append(f"{stored.ticket_id}: judge_cost_usd stored {was}, recomputed {now}")
+    return differences
+
+
+def _judgement_differences(record: TicketRecord, stored: TicketResult) -> list[str]:
+    """What a stored judgement cannot be: a wrong set of criteria, a wrong number of coverage
+    marks, or a pass without a draft. Whether a verdict is right is never checked here."""
+    differences: list[str] = []
+    if stored.verdicts:
+        criteria = tuple(v.criterion for v in stored.verdicts)
+        if criteria != CRITERIA:
+            differences.append(f"verdicts are for {', '.join(criteria)}")
+        if stored.output is None and (
+            any(v.passed for v in stored.verdicts) or any(stored.coverage or [])
+        ):
+            differences.append("a verdict or coverage mark passes, but there is no draft")
+    issues = len(record.gold.issues)
+    expected = issues if stored.verdicts and issues >= COVERAGE_FROM else 0
+    marks = len(stored.coverage or [])
+    if marks != expected:
+        differences.append(f"coverage has {marks} marks, expected {expected}")
+    return [f"{stored.ticket_id}: {d}" for d in differences]
 
 
 def rescore(root: Path, results: ResultsFile) -> list[str]:
@@ -351,7 +450,9 @@ def rescore(root: Path, results: ResultsFile) -> list[str]:
             was, now = getattr(stored, field), getattr(fresh, field)
             if was != now:
                 differences.append(f"{stored.ticket_id}: {field} stored {was}, recomputed {now}")
+        differences += _judgement_differences(records[stored.ticket_id], stored)
     differences += _cost_differences(results)
+    differences += _judge_cost_differences(results)
     old = _predates(results)
     rows = [a for a in aggregates(records, results.tickets) if a.metric not in old]
     differences += _aggregate_differences(results.aggregates, rows)

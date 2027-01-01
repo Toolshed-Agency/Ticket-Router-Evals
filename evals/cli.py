@@ -22,10 +22,13 @@ from typing import TYPE_CHECKING, Final, cast
 
 from evals.dataset import DatasetError, load_tickets, read_dataset_version
 from evals.freeze import DEV, TEST, VERSION, check_lock
+from evals.judge import JUDGE_MODEL, Judge
 from evals.run import (
+    Judging,
     Refused,
     assemble,
     git_state,
+    judge_drafts,
     load_population,
     rescore,
     with_added_metrics,
@@ -34,10 +37,10 @@ from evals.validate import validate_dataset
 from harness.cache import CACHE_DIR, CacheCorrupt, ResponseCache
 from harness.compare import compare
 from harness.messages import Adapter
-from harness.model import ModelClient, ProviderFatal, RunIncomplete
+from harness.model import ModelClient, ProviderFatal, RunIncomplete, Spend
 from harness.prices import price_for
 from harness.providers.gemini import GeminiAdapter
-from harness.results import ResultsFile, read_results, write_results
+from harness.results import PriceEntry, ResultsFile, read_results, write_results
 from harness.runner import run
 from harness.transport import RequestsTransport, Transport
 
@@ -114,7 +117,14 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--limit", type=_positive_int, help="the first N tickets; prints, writes nothing"
     )
-    p.add_argument("--max-cost", type=_spend_limit, help="stop before spending more USD than this")
+    p.add_argument(
+        "--max-cost",
+        type=_spend_limit,
+        help="stop before the router and the judge together spend more USD than this",
+    )
+    p.add_argument(
+        "--no-judge", action="store_true", help="skip grading the draft replies with a second model"
+    )
     p.add_argument("--confirm-test", action="store_true", help="needed for --split test")
 
     c = commands.add_parser("compare", help="compare two results files")
@@ -197,6 +207,26 @@ def _summary(results: ResultsFile) -> str:
     return "\n".join(lines)
 
 
+def _access(model: str) -> tuple[PriceEntry, Adapter, str]:
+    """A model's price, its provider's adapter and the key; refused when either is missing."""
+    price = price_for(model)
+    adapter_class, key_name = PROVIDERS[price.provider]
+    key = os.environ.get(key_name, "")
+    if not key:
+        raise Refused(f"{key_name} is not set: put it in .env and use uv run --env-file .env")
+    return price, adapter_class(), key
+
+
+def _judged(judging: Judging) -> str:
+    """One line on the judge's work: how many drafts, which it could not grade, and its cost."""
+    total, missing = len(judging.judgements), judging.not_judged
+    left = f"; not judged: {', '.join(missing)}" if missing else ""
+    return (
+        f"judged {total - len(missing)} of {total} drafts{left}; "
+        f"the judge's calls: ${judging.cost_usd:.4f} at list price"
+    )
+
+
 def _run(args: argparse.Namespace, root: Path) -> int:
     if args.split == "test" and not args.confirm_test:
         raise Refused("--split test runs once per final router and model: add --confirm-test")
@@ -208,28 +238,30 @@ def _run(args: argparse.Namespace, root: Path) -> int:
     url = _ci_run_url(os.environ)
     if url and git.dirty:
         raise Refused("a CI run needs a clean tree (P4-D7): commit the changes first")
-    price = price_for(args.model)
-    adapter_class, key_name = PROVIDERS[price.provider]
-    key = os.environ.get(key_name, "")
-    if not key:
-        raise Refused(f"{key_name} is not set: put it in .env and use uv run --env-file .env")
+    models = [args.model] if args.no_judge else [args.model, JUDGE_MODEL]
+    access = [_access(model) for model in models]
     population = load_population(root, split=args.split, data=args.data)
     if args.limit is not None:
         kept = sorted(population.records)[: args.limit]
         population = replace(population, records={i: population.records[i] for i in kept})
-    adapter: Adapter = adapter_class()
     with _tracing(os.environ) as tracer:
-        client = ModelClient(
-            model=args.model,
-            price=price,
-            adapter=adapter,
-            transport=make_transport(),
-            cache=ResponseCache(root / CACHE_DIR),
-            api_key=key,
-            max_cost_usd=args.max_cost,
-            tracer=tracer,
-        )
+        spend = Spend(args.max_cost)
+        client, *others = [
+            ModelClient(
+                model=price.model,
+                price=price,
+                adapter=adapter,
+                transport=make_transport(),
+                cache=ResponseCache(root / CACHE_DIR),
+                api_key=key,
+                tracer=tracer,
+                spend=spend,
+            )
+            for price, adapter, key in access
+        ]
         router = _build_router(args.router, client, args.switch)
+        # Built before the routing, so a missing rubric or policy costs no call.
+        judge = Judge(others[0], root) if others else None
         tickets = [(i, population.records[i].to_ticket()) for i in sorted(population.records)]
         outcomes = run(
             router,  # type: ignore[arg-type]  # checked by its behaviour: predict(Ticket) -> RouterOutput
@@ -239,6 +271,12 @@ def _run(args: argparse.Namespace, root: Path) -> int:
             progress=_say,
             tracer=tracer,
         )
+        judging: Judging | None = None
+        if judge is not None:
+            _say("judging the draft replies")
+            span = None if tracer is None else tracer.ticket
+            judging = judge_drafts(judge, population, outcomes, _say, span)
+            _say(_judged(judging))
         results = assemble(
             population,
             outcomes,
@@ -251,6 +289,7 @@ def _run(args: argparse.Namespace, root: Path) -> int:
             ci_run_url=url,
             repeat=args.repeat,
             created_at=now(),
+            judging=judging,
         )
         if args.limit is not None:
             print(_summary(results))

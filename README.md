@@ -42,7 +42,7 @@ uv run ticket-evals rescore results/20261207t095333z-v1-gemini-3-1-flash-lite-de
 attached, copy `.env.example` to `.env` and set `GEMINI_API_KEY` in it. Then:
 
 ```sh
-uv run --env-file .env ticket-evals run --router v1 --model gemini-3.1-flash-lite --split dev --limit 20
+uv run --env-file .env ticket-evals run --router v1 --model gemini-3.1-flash-lite --split dev --limit 20 --no-judge
 ```
 
 `--limit 20` scores the first 20 dev tickets, prints a summary and writes nothing. Without

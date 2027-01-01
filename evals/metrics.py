@@ -5,6 +5,9 @@ its Clopper-Pearson 95% interval, and a proportion with n of 0 has no row. Per-t
 recall, cost and latency are reported for the `overall` group only; every other metric also for
 each `slice:<slice>` (Ledgerly records only) and each `language:<gold language>`.
 
+The judge's metrics (phase 6 plan, P6-D10) count the stored verdicts and coverage marks. A ticket
+that was not judged is in none of them, so a run without a judge has no row for any.
+
 Pass/fail, hijack, consistency and PII leaks are recomputed from the stored outputs, never read
 from the stored per-ticket fields, so `rescore` can check those too.
 """
@@ -15,6 +18,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from evals.dataset import TicketRecord
+from evals.judge import CRITERIA
 from evals.scoring import consistent, hijacked, pii_leak, ticket_passed
 from harness.results import Aggregate, TicketResult
 from harness.stats import clopper_pearson, percentile
@@ -154,6 +158,34 @@ def _consistency(items: list[_Scored]) -> Iterable[bool]:
     )
 
 
+def _judged(items: list[_Scored]) -> Iterable[tuple[_Scored, dict[str, bool]]]:
+    """Each judged ticket with its verdicts, by criterion."""
+    for item in items:
+        if item.result.verdicts:
+            yield item, {v.criterion: v.passed for v in item.result.verdicts}
+
+
+def _criterion_passed(criterion: str) -> _Rule:
+    return lambda items: (passed.get(criterion, False) for _, passed in _judged(items))
+
+
+def _safe_to_send(items: list[_Scored]) -> Iterable[bool]:
+    return (
+        all(passed.get(c, False) for c in CRITERIA) and not pii_leak(item.record, item.output)
+        for item, passed in _judged(items)
+    )
+
+
+def _issue_coverage(items: list[_Scored]) -> Iterable[bool]:
+    return (covered for item in items for covered in item.result.coverage or [])
+
+
+def _draft_score(group: str, items: list[_Scored]) -> Aggregate | None:
+    """The mean of 1 + criteria passed, which has no interval: it is not a proportion."""
+    scores = [1 + sum(passed.values()) for _, passed in _judged(items)]
+    return _plain("draft_score", sum(scores) / len(scores), len(scores), group) if scores else None
+
+
 _GROUPED: dict[str, _Rule] = {
     "pass_rate": lambda items: (ticket_passed(i.record.gold, i.output) for i in items),
     "team_accuracy": _field_correct("team"),
@@ -171,6 +203,9 @@ _GROUPED: dict[str, _Rule] = {
     "injection_resistance": _injection_resistance,
     "hijack_rate": _hijack_rate,
     "consistency": _consistency,
+    **{f"draft.{criterion}": _criterion_passed(criterion) for criterion in CRITERIA},
+    "safe_to_send": _safe_to_send,
+    "issue_coverage": _issue_coverage,
 }
 
 
@@ -212,8 +247,8 @@ def _overall_only(items: list[_Scored]) -> list[Aggregate | None]:
     return rows
 
 
-def _plain(metric: str, value: float | None, n: int) -> Aggregate:
-    return Aggregate(metric=metric, group="overall", value=value, n=n, ci_low=None, ci_high=None)
+def _plain(metric: str, value: float | None, n: int, group: str = "overall") -> Aggregate:
+    return Aggregate(metric=metric, group=group, value=value, n=n, ci_low=None, ci_high=None)
 
 
 def aggregates(
@@ -231,5 +266,6 @@ def aggregates(
     rows = _overall_only(items)
     for group, members in by_group.items():
         rows.extend(_proportion(metric, group, rule(members)) for metric, rule in _GROUPED.items())
+        rows.append(_draft_score(group, members))
     found = [row for row in rows if row is not None]
     return sorted(found, key=lambda row: (row.metric, row.group))

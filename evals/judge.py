@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Final
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, create_model
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, StrictBool, create_model
 
 from evals.dataset import TicketRecord
 from harness.contracts import InvalidOutput
@@ -25,6 +25,7 @@ from router.schema import NonEmptyStr, RouterOutput
 from router.structured import StructuredPrompt, prompt_file, response_schema
 from router.wrapper import escape_marks
 
+JUDGE_MODEL: Final = "gemini-3.5-flash-lite"  # P6-D1: the same for every run
 PROMPTS: Final = Path(__file__).parent / "prompts"
 RUBRIC: Final = Path("evals/rubric.md")
 POLICY: Final = Path("context/policies.md")
@@ -110,7 +111,13 @@ class Judge:
         # Both kinds of request. The number of marks asked for varies by ticket; 2 stands for all.
         both = self._prompt(0).sha256 + self._prompt(COVERAGE_FROM).sha256
         self.prompt_sha256 = hashlib.sha256(both.encode("ascii")).hexdigest()
-        self._client = client
+        self.client = client
+
+    def request_settings(self) -> dict[str, dict[str, JsonValue]]:
+        """For `provenance.request_settings`: the settings sent for each purpose, with the hash of
+        everything fixed that the judge is sent under `judge` (P6-D6)."""
+        sent = self.client.settings_by_purpose()
+        return sent | {"judge": sent.get("judge", {}) | {"prompt_sha256": self.prompt_sha256}}
 
     def _prompt(self, issues: int) -> StructuredPrompt[JudgeReply]:
         reply = _reply_for(issues)
@@ -149,7 +156,7 @@ class Judge:
         reply: JudgeReply | None
         with recording() as calls:
             try:
-                reply = prompt.ask(self._client, block)
+                reply = prompt.ask(self.client, block)
             except InvalidOutput:
                 reply = None
         return Judgement(

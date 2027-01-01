@@ -77,8 +77,6 @@ Everything still to do. Items leave this file when they ship. As of 2027-01-01.
   against a goal of $1.50. Two fixes for the P1s were tried and undone (P5-D33, P5-D34).
 - Phase 6 (moved from phase 4, P4-D3): the file format for re-run coverage verdicts after a gold
   `issues` correction (spec section 7, corrections), committed beside the runs it updates.
-- Phase 6, with the judge: `ticket-evals run --no-judge`, the `issue_coverage` metric (P4-D9,
-  P4-D10) and the judge's metrics.
 - Phase 8: the CI eval gate reads `ticket-evals` exit codes: 3 means incomplete and resumable from
   the cache (a daily quota, retries used up, `--max-cost` reached), not failed (P4-D13).
 - Phase 4 known pitfall: when a real daily-quota 429 from Gemini first appears, record its body as

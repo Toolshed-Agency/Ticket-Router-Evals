@@ -134,12 +134,12 @@ All on the judge's own quota. The router makes no call.
 
 ### Task 3: Metrics, `run` and `rescore` (P6-D3, P6-D4, P6-D10)
 
-- [ ] **Step 1:** tests, with expected values worked out by hand on a fixture.
-- [ ] **Step 2:** the metrics of P6-D10; `--no-judge`; `--max-cost` covers the router and the judge
+- [x] **Step 1:** tests, with expected values worked out by hand on a fixture.
+- [x] **Step 2:** the metrics of P6-D10; `--no-judge`; `--max-cost` covers the router and the judge
   together; `rescore` recomputes the judge's metrics and checks its cost.
-- [ ] **Step 3:** judge cost is reported apart from `cost_per_1000_usd`, which stays the router's.
+- [x] **Step 3:** judge cost is reported apart from `cost_per_1000_usd`, which stays the router's.
   The judge's calls never change a ticket's latency.
-- [ ] **Step 4:** every committed results file still passes `rescore`.
+- [x] **Step 4:** every committed results file still passes `rescore`.
 
 ### Task 4: First live calls
 
@@ -206,3 +206,4 @@ grades and the judged runs stay in the history.
 | 2027-01-01 | – | Plan drafted and approved, P6-D1 to P6-D14. Areeba Shehbaz grades the 40 drafts | Task 1 is next |
 | 2027-01-01 | 1 | 33 boundary cases drafted, in `evals/calibration/cases.jsonl`; every criterion passes and fails at least once in each language. They showed the rubric was unclear in 7 places | Areeba approved the marks, two of them changed: a mixed ticket may be answered in either language (P6-D15). The rubric's wording was approved and applied |
 | 2027-01-01 | 2 | `evals/judge.py` and four files in `evals/prompts/`, tested with the fake transport; no live call yet. The one call and retry are v2's and v3's own (`router/structured.py`), whose prompt hashes are unchanged | Shaped: the predicted issues are wrapped as data too, since an injected ticket can reach them. An invalid router output on a ticket with 2 or more issues covers none of them (spec section 8). A blocked or empty judge reply is not retried, as for v2 (P5-D14) |
+| 2027-01-01 | 3 | The metrics of P6-D10, judging in `run` with `--no-judge`, one `--max-cost` limit for both models, and `rescore` for judged files. All 14 committed results files still rescore clean. No live call | Shaped: the format says the judge's fields are null on a ticket that was not judged, so the cost of its failed calls is only in the total `run` prints. `rescore` also refuses a judgement with the wrong criteria, the wrong number of coverage marks, or a pass without a draft. Until the grades are committed (Task 5), dev runs need `--no-judge`, or they would show draft scores to the grader (P6-D12) |
