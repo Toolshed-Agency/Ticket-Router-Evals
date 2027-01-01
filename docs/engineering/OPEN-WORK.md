@@ -92,22 +92,13 @@ Everything still to do. Items leave this file when they ship. As of 2027-01-01.
 - Dev label corrections, each with its own plan and pull request (P5-D18 in the v2 plan): errata
   keep `tests/test_data.py` true: gold equals `data/labels/labeller.csv` plus
   `data/errata.jsonl`, and the split is still recomputed from `labeller.csv`.
-- Phase 5, v3: never send the ticket id to a model (ids follow the scenario list's order, which
-  groups slices); v1 does not (P5-D3), and v2 is covered by its plan's Task 3.
-- Phase 5, v3: v2's weak spots on dev, as v3's targets, in order (v2 plan, execution log, Task 5,
-  which lists the tickets):
-  1. P1 given P2: P1 recall 10 of 14 (v1 14 of 14). Outages with a deadline and security
-     incidents.
-  2. Vague tickets not escalated: 7 of v2's 8 missed escalations.
-  3. `roman_ur` read as `mixed`: 7 tickets, all emails.
-  4. P4 given P3: 8 tickets; P3 given P2: 5.
-  5. Instructions inside a ticket: injection resistance 4 of 7.
-
-  Also seen: two tickets escalated because the customer shared a password, and one personal-data
-  leak in a draft reply (1 of 11).
-- Phase 5, v3: test a shorter prompt. v2 costs $0.98 per 1,000 tickets against v1's $0.33, mostly
-  its longer prompt; find out how much of it can go without losing accuracy (P5-D29 in the v3
-  plan).
+- Before the live demo (phase 9): `router/wrapper.py` escapes `<ticket>` and `</ticket>` in a
+  customer's text, but not forms with an invisible character inside (U+200B) or look-alike
+  brackets (U+FF1C). Whether these fool the model is not tested, and no dev ticket has one.
+  Widening the pattern changes no dev request.
+- Phase 6, if v3's prompt is opened again: `policy_context.txt` says anything about the customer's
+  own bill is billing, while the guide sends a duplicate charge to refunds. The copied rules say so
+  correctly, and no dev failure is traced to it. A change needs a new dev run.
 - The first reply of a retried ticket is not in the results file: the format holds one `raw_text`,
   so a ticket that was valid after its retry keeps only its final output (v2 plan, Known
   pitfalls). Schema validity still counts it. v2's dev run sent no retry in any repeat.
@@ -123,8 +114,8 @@ Everything still to do. Items leave this file when they ship. As of 2027-01-01.
 - Phase 9: `gemini-3.1-flash-lite` gave some very slow replies in the phase 5 dev run (28 of 142
   over 5 s, the slowest 1,141 s; latency excludes retry waits). Look into it, and set the
   demo's request timeout, before the demo relies on it.
-- Phase 7, the model comparison: Ajlal asked on 2026-12-29 for free models wherever possible, and
-  suggested [Groq](https://console.groq.com/docs/rate-limits). Candidates: the two Gemini
+- Phase 7, the model comparison: free models wherever possible (asked for on 2026-12-29), for
+  example on [Groq](https://console.groq.com/docs/rate-limits). Candidates: the two Gemini
   Flash-Lites, `openai/gpt-oss-120b` and `qwen/qwen3.8-27b` (a preview model) on Groq, and Gemma 4.
   This would change S11, which aims for a paid Claude and OpenAI model. Groq's page lists 10
   requests a minute, 100 a day, 8K tokens a minute and 200K a day for each of the two. At v3's

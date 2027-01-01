@@ -7,5 +7,6 @@ _OPENS_A_MARK: Final = re.compile(r"<(?=\s*/?\s*ticket)", re.IGNORECASE)
 
 
 def escape_marks(text: str) -> str:
-    """The customer's text, unable to close the wrapper or open another; nothing else changes."""
+    """The customer's text with every `<ticket` and `</ticket` escaped, in any letter case and with
+    any spaces; nothing else changes. Invisible or look-alike characters are not caught."""
     return _OPENS_A_MARK.sub("&lt;", text)
