@@ -42,6 +42,7 @@ from router.schema import RouterOutput
 BUILTIN_ROUTERS: Final[dict[str, str]] = {
     "v1": "router.v1:V1Router",
     "v2": "router.v2:V2Router",
+    "v3": "router.v3:V3Router",
 }
 # Each provider's adapter and the environment variable holding its key.
 PROVIDERS: Final = {"gemini": (GeminiAdapter, "GEMINI_API_KEY")}

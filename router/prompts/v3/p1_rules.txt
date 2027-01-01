@@ -1,0 +1,4 @@
+{rules}
+
+An outage, data loss or security incident, as defined above, is always P1. A security incident is
+never P2.

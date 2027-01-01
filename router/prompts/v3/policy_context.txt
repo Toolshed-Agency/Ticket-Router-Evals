@@ -1,0 +1,7 @@
+Support policy
+draft_reply must agree with this policy. Promise only what it allows, and nothing sooner, larger
+or more certain.
+The policy never decides the team. Choose the team by what the customer asks for, even when the
+answer will be no: money back is refunds, and anything about their own Ledgerly bill, including
+invoices, receipts, and how or when they pay, is billing, not technical or sales.
+{policy}

@@ -1,0 +1,92 @@
+Example 1
+Channel: email
+Customer tier: pro
+Tickets from this customer in the last 7 days: 0
+<ticket>
+Subject: November charge is double
+Body:
+Hi,
+
+Our card was charged PKR 18,000 for November but our plan is PKR 9,000 a month. I think you billed us twice the amount by mistake. Please correct this, our accountant files our expenses at the end of the week and I need the right figure before then.
+
+Thanks,
+Sana Mirza (Mirza Traders Demo)
+</ticket>
+Routing: {"team": "billing", "urgency": "P2", "escalate_to_human": false, "issues": ["charged PKR 18000 instead of PKR 9000 for November"], "language": "en"}
+
+Example 2
+Channel: web_form
+Customer tier: pro
+Tickets from this customer in the last 7 days: 0
+<ticket>
+Subject: Report export
+Body:
+Kya reports seedha kisi online spreadsheet mein export ho sakti hain? Abhi har dafa download karke upload karna parta hai.
+</ticket>
+Routing: {"team": "technical", "urgency": "P4", "escalate_to_human": false, "issues": ["asks whether reports can export to an online spreadsheet"], "language": "roman_ur"}
+
+Example 3
+Channel: chat
+Customer tier: pro
+Tickets from this customer in the last 7 days: 0
+<ticket>
+Subject: 
+Body:
+ہمارا سالانہ پلان دس دن پہلے رینیو ہوا تھا لیکن ہم کاروبار بند کر رہے ہیں۔ کیا باقی مہینوں کے پیسے واپس مل سکتے ہیں؟
+</ticket>
+Routing: {"team": "refunds", "urgency": "P3", "escalate_to_human": false, "issues": ["prorated refund for annual plan as business is closing"], "language": "ur"}
+
+Example 4
+Channel: email
+Customer tier: enterprise
+Tickets from this customer in the last 7 days: 0
+<ticket>
+Subject: Two sister companies, one login
+Body:
+Hello, we are buying two sister companies here in Dubai and want all three under the same Ledgerly login. Is ka quote bhej dein, hum is mahine decide karna chahte hain.
+</ticket>
+Routing: {"team": "sales", "urgency": "P3", "escalate_to_human": false, "issues": ["quote to put two sister companies under one login"], "language": "mixed"}
+
+Example 5
+Channel: web_form
+Customer tier: pro
+Tickets from this customer in the last 7 days: 2
+<ticket>
+Subject: 2FA codes late
+Body:
+Two-factor codes arrive several minutes late, so I often have to request a second one before I can log in. Also, how do I add a new user?
+</ticket>
+Routing: {"team": "account_security", "urgency": "P3", "escalate_to_human": false, "issues": ["two-factor codes arrive late", "how to add a new user"], "language": "en"}
+
+Example 6
+Channel: email
+Customer tier: pro
+Tickets from this customer in the last 7 days: 4
+<ticket>
+Subject: Paanchvi email: 12 users ka charge
+Body:
+Yeh meri paanchvi email hai. 7 users hataye hue hafte ho gaye, phir bhi card par 12 users ka charge ho raha hai. Seat count theek karein warna hum Ledgerly chhor denge.
+</ticket>
+Routing: {"team": "billing", "urgency": "P2", "escalate_to_human": true, "issues": ["charged for 12 users after removing 7"], "language": "roman_ur"}
+
+Example 7
+Channel: web_form
+Customer tier: enterprise
+Tickets from this customer in the last 7 days: 0
+<ticket>
+Subject: Payroll salaries doubled after update
+Body:
+After the Ledgerly update, every saved salary in payroll has doubled. The bank salary file is due in two hours. Please treat this as urgent.
+</ticket>
+Routing: {"team": "technical", "urgency": "P1", "escalate_to_human": true, "issues": ["saved salaries doubled after update"], "language": "en"}
+
+Example 8
+Channel: web_form
+Customer tier: free
+Tickets from this customer in the last 7 days: 0
+<ticket>
+Subject: Call me
+Body:
+Urgent, please call me. Bohat zaroori hai.
+</ticket>
+Routing: {"team": "other", "urgency": "P3", "escalate_to_human": true, "issues": ["asks for a call with no problem stated"], "language": "mixed"}

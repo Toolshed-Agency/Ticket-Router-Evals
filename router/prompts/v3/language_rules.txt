@@ -1,0 +1,5 @@
+Language
+{rules}
+
+Write draft_reply in the customer's language and script: English for en, Urdu script for ur,
+Roman Urdu for roman_ur. For mixed, use the language of the issue that decided the team.

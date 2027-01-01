@@ -11,18 +11,17 @@ import argparse
 import json
 import sys
 from collections.abc import Iterable, Sequence
-from enum import StrEnum
-from itertools import takewhile
 from pathlib import Path
 from typing import Final
 
 from evals.dataset import TicketRecord, load_tickets
 from evals.freeze import DEV
+from evals.guide_text import GUIDE as GUIDE
+from evals.guide_text import rule, table, write_or_check
 from evals.run import FEWSHOT_IDS, read_fewshot_ids
 from router.schema import Team, Urgency
 
 REPO: Final = Path(__file__).resolve().parents[1]
-GUIDE: Final = Path("docs/labeling-guide.md")
 TICKET: Final = Path("router/prompts/ticket.txt")
 DEFINITIONS: Final = Path("router/prompts/v2_definitions.txt")
 EXAMPLES: Final = Path("router/prompts/v2_examples.txt")
@@ -48,52 +47,19 @@ URGENCY_RULES: Final = (
 )
 
 
-def _plain(markdown: str) -> str:
-    return markdown.replace("`", "").replace("*", "").strip()
-
-
-def _only_line(lines: Sequence[str], start: str) -> int:
-    """Where the one line that starts with `start` is."""
-    found = [i for i, line in enumerate(lines) if line.startswith(start)]
-    if len(found) != 1:
-        raise ValueError(f"{GUIDE.as_posix()}: {start!r} opens {len(found)} lines, not one")
-    return found[0]
-
-
-def _table(lines: Sequence[str], header: str, values: type[StrEnum]) -> dict[str, list[str]]:
-    """The other cells of each row, by its first cell, which must be exactly the enum's values."""
-    rows: dict[str, list[str]] = {}
-    below = lines[_only_line(lines, header) + 2 :]
-    for line in takewhile(lambda x: x.startswith("|"), below):
-        first, *rest = (_plain(cell) for cell in line.strip().strip("|").split(" | "))
-        if first in rows:
-            raise ValueError(f"{GUIDE.as_posix()}: the table {header!r} repeats the row {first!r}")
-        rows[first] = rest
-    if set(rows) != set(values):
-        raise ValueError(f"{GUIDE.as_posix()}: the table {header!r} has rows {sorted(rows)}")
-    return rows
-
-
-def _rule(lines: Sequence[str], start: str) -> str:
-    """A rule, from its opening words to the next line that opens with bold text or a heading."""
-    first = _only_line(lines, start)
-    rest = takewhile(lambda x: not x.startswith(("**", "#")), lines[first + 1 :])
-    return _plain("\n".join([lines[first], *rest]))
-
-
 def render_definitions(guide: str) -> str:
     """Every team and urgency level, then the rules for telling them apart, as in the guide."""
     lines = guide.splitlines()
-    teams = _table(lines, "| Team | Owns | Examples |", Team)
-    levels = _table(lines, "| Level | Means |", Urgency)
+    teams = table(lines, "| Team | Owns | Examples |", Team)
+    levels = table(lines, "| Level | Means |", Urgency)
     team_lines = [f"- {t}: {teams[t][0]}. Examples: {teams[t][1]}" for t in Team]
     level_lines = [f"- {u}: {levels[u][0]}" for u in Urgency]
     return "\n".join(
         [
             TEAMS_MARK,
-            "\n\n".join(["\n".join(team_lines), *(_rule(lines, r) for r in TEAM_RULES)]),
+            "\n\n".join(["\n".join(team_lines), *(rule(lines, r) for r in TEAM_RULES)]),
             URGENCY_MARK,
-            "\n\n".join(["\n".join(level_lines), *(_rule(lines, r) for r in URGENCY_RULES)]),
+            "\n\n".join(["\n".join(level_lines), *(rule(lines, r) for r in URGENCY_RULES)]),
             "",
         ]
     )
@@ -126,17 +92,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             (REPO / TICKET).read_text(encoding="utf-8"),
         ),
     }
-    stale = False
-    for relative, text in rendered.items():
-        path = REPO / relative
-        if path.is_file() and path.read_text(encoding="utf-8") == text:
-            continue
-        if args.check:
-            print(f"{relative.as_posix()}: stale; run python -m evals.v2_prompt")
-            stale = True
-        else:
-            path.write_text(text, encoding="utf-8", newline="\n")
-    return int(stale)
+    return write_or_check(REPO, rendered, "evals.v2_prompt", check=args.check)
 
 
 if __name__ == "__main__":  # pragma: no cover - the command-line entry point; main() is tested

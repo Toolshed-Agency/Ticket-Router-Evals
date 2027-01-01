@@ -5,9 +5,11 @@ An open-source exam for an AI support-ticket router, plus a public website that 
 model, scores it and compares runs. Every published number comes from a committed results file and
 can be re-checked from this repo without an API key.
 
-> **Status: in progress.** The dataset (version 1.0, frozen) and the harness are done. The first
-> two routers, v1 and v2, are built and scored on the dev set ([`results/`](results/)). v3, the
-> reply judge, the website, the scorecard image and the regression check are still being built.
+> **Status: in progress.** The dataset (version 1.0, frozen) and the harness are done. All three
+> routers, v1, v2 and v3, are built and scored on the dev set ([`results/`](results/)). v3 was
+> tuned on those same tickets, so its dev scores flatter it; the locked test set has not been run
+> yet. The reply judge, the website, the scorecard image and the regression check are still being
+> built.
 
 The router triages tickets for **Ledgerly**, a fictional cloud accounting app for small businesses
 in Pakistan and the UAE. For each ticket it returns one JSON object: the team, the urgency (P1 to
