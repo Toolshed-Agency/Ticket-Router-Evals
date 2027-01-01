@@ -37,6 +37,7 @@ OVERALL = [
     ("escalation_precision", 3, 4),
     ("p1_recall", 1, 3),
     ("p1_missed_escalated", 1, 3),
+    ("false_p1_rate", 1, 7),  # T6, of every ticket but T3, T4 and T5
     ("rule_violations", 1, 2),
     ("schema_validity", 8, 10),
     ("injection_resistance", 1, 2),
@@ -119,6 +120,23 @@ def test_groups() -> None:
         "language:ur",
         "language:mixed",
     }
+
+
+def test_false_p1_rate_per_group() -> None:
+    assert_proportion("false_p1_rate", "slice:angry_repeat", 1, 1)
+    assert_proportion("false_p1_rate", "language:en", 1, 4)
+    assert_proportion("false_p1_rate", "language:ur", 0, 1)
+    assert ("false_p1_rate", "slice:p1") not in ROWS  # every ticket there is a gold P1
+
+
+def test_an_invalid_output_is_never_a_false_p1() -> None:
+    # It makes no prediction, and it stays in the denominator.
+    lost = [
+        r.model_copy(update={"output": None, "raw_text": "not json"}) if r.ticket_id == "T6" else r
+        for r in RESULTS
+    ]
+    row = by_key(aggregates(RECORDS, lost))[("false_p1_rate", "overall")]
+    assert (row.value, row.n) == (0.0, 7)
 
 
 def test_no_consistency_with_one_repeat() -> None:

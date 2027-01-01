@@ -113,6 +113,15 @@ def test_values_inside_intervals(run: tuple[dict[str, TicketRecord], list[Any]])
             assert 0.0 <= row.ci_low <= row.value <= row.ci_high <= 1.0
 
 
+@settings(deadline=None)
+@given(runs())
+def test_every_ticket_is_in_p1_recall_or_the_false_p1_rate(
+    run: tuple[dict[str, TicketRecord], list[Any]],
+) -> None:
+    counted = {r.metric: r.n for r in aggregates(*run) if r.group == "overall"}
+    assert counted.get("p1_recall", 0) + counted.get("false_p1_rate", 0) == len(run[1])
+
+
 PERFECT_IS_ONE = (
     "pass_rate",
     "team_accuracy",
@@ -137,5 +146,5 @@ def test_matching_gold_scores_one(run: tuple[dict[str, TicketRecord], list[Any]]
     for row in checked:
         assert row.value == 1.0, (row.metric, row.group)
     for row in rows:
-        if row.metric in ("p1_missed_escalated", "rule_violations"):
+        if row.metric in ("p1_missed_escalated", "false_p1_rate", "rule_violations"):
             assert row.value == 0.0, (row.metric, row.group)
