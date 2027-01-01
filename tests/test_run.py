@@ -34,10 +34,11 @@ from harness.runner import Outcome
 from harness.transport import HttpResponse
 from tests import REPO_ROOT
 from tests.fake_transport import FakeTransport, gemini_reply
+from tests.test_judge import SETTINGS
 from tests.test_judge import make as make_judge
 from tests.test_judge import reply as judged_reply
 from tests.test_model import PRICE, ask, make
-from tests.test_router_v2 import SETTINGS, gemini_text
+from tests.test_router_v2 import gemini_text
 
 FIXTURE = Path(__file__).parent / "fixtures" / "tickets.jsonl"
 AT = datetime(2026, 12, 4, 9, 30, 0, tzinfo=UTC)

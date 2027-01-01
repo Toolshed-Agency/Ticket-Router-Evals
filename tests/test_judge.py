@@ -25,7 +25,7 @@ from harness.transport import HttpResponse
 from router.schema import RouterOutput
 from tests import REPO_ROOT
 from tests.fake_transport import FakeTransport, gemini_reply
-from tests.test_router_v2 import SETTINGS, bodies, gemini_text, turns
+from tests.test_router_v2 import bodies, gemini_text, turns
 
 RUBRIC: Final = REPO_ROOT / "evals" / "rubric.md"
 POLICY: Final = REPO_ROOT / "context" / "policies.md"
@@ -45,6 +45,8 @@ PRICE: Final = PriceEntry(
     source_url="https://aistudio.google.com/docs/pricing",
 )
 CALL_COST: Final = (120 * 0.30 + 60 * 2.50) / 1_000_000  # gemini_text's token counts
+# P6-D16. Thinking counts toward the limit, so it is above the routers' 2048.
+SETTINGS: Final = {"temperature": 0.0, "max_output_tokens": 8192, "thinking_level": "high"}
 DRAFT: Final = "Thanks for writing. Our technical team will look into the bounced emails."
 
 
@@ -147,7 +149,9 @@ def test_request_holds_the_rubric_the_policy_and_the_ticket(tmp_path: Path) -> N
     for value in ("web_form", "enterprise", "3", "Invoice emails failing", "emails bounce."):
         assert value in ticket, value
     assert draft.strip() == DRAFT
-    assert body["generationConfig"]["temperature"] == 0.0
+    config = body["generationConfig"]
+    assert (config["temperature"], config["maxOutputTokens"]) == (0.0, 8192)
+    assert config["thinkingConfig"] == {"thinkingLevel": "high"}
     assert client.settings_by_purpose() == {"judge": SETTINGS}
 
 
