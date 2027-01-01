@@ -172,7 +172,7 @@ drafts are the fair measure.
 
 ### Task 5: The person grades (P6-D11, P6-D12)
 
-- [ ] **Step 1:** tests, then `evals/calibration.py`: the picks, and a sheet that opens in Excel or
+- [x] **Step 1:** tests, then `evals/calibration.py`: the picks, and a sheet that opens in Excel or
   Google Sheets with the Urdu intact: one draft a row, a pass or fail for each criterion, and a
   reason for each fail.
 - [ ] **Step 2:** the person grades all 40. Nobody, and no model, suggests a grade.
@@ -231,3 +231,4 @@ grades and the judged runs stay in the history.
 | 2027-01-01 | 3 | The metrics of P6-D10, judging in `run` with `--no-judge`, one `--max-cost` limit for both models, and `rescore` for judged files. All 14 committed results files still rescore clean. No live call | Shaped: the format says the judge's fields are null on a ticket that was not judged, so the cost of its failed calls is only in the total `run` prints. `rescore` also refuses a judgement with the wrong criteria, the wrong number of coverage marks, or a pass without a draft. Until the grades are committed (Task 5), dev runs need `--no-judge`, or they would show draft scores to the grader (P6-D12) |
 | 2027-01-01 | 4 | The judge's model accepts the reply schema, and its limit of 15 requests a minute is confirmed by its own error message; 500 a day was not reached, so not checked. Five rounds on the boundary cases, about 180 requests on the free tier (about $0.23 at list price). Best: 28 of 33 | **Stopped at step 3:** under 30 of 33 after the 4 changes allowed. What to do next is asked |
 | 2027-01-01 | 4 | One more round with thinking on: 31 of 33, over the bar. 34 requests, $0.22 at list price | P6-D16. Shaped: the level (`high`) and the limit were fixed before the round was run. Task 5 is next |
+| 2027-01-01 | 5 | Step 1: `evals/calibration.py` picks the 40 drafts from a fixed seed and writes the sheet (`evals/calibration/round-1.csv`) and its key, which says the version and the ticket. No draft has been judged | Shaped: the versions take turns within each language, so each is graded in all four. `check` refuses a sheet whose tickets or replies changed, and lists empty cells. Step 2, the grading, is next |
