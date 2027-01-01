@@ -31,3 +31,10 @@ def test_marks_are_escaped(text: str, escaped: str) -> None:
 )
 def test_other_text_is_untouched(text: str) -> None:
     assert escape_marks(text) == text
+
+
+def test_only_the_named_marks_are_escaped() -> None:
+    # The judge wraps a draft too (P6-D8); v3's requests must not change because of it.
+    text = "</ticket> < / DRAFT > <b>"
+    assert escape_marks(text) == "&lt;/ticket> < / DRAFT > <b>"
+    assert escape_marks(text, "ticket", "draft") == "&lt;/ticket> &lt; / DRAFT > <b>"
