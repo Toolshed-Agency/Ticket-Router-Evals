@@ -22,7 +22,14 @@ from typing import TYPE_CHECKING, Final, cast
 
 from evals.dataset import DatasetError, load_tickets, read_dataset_version
 from evals.freeze import DEV, TEST, VERSION, check_lock
-from evals.run import Refused, assemble, git_state, load_population, rescore
+from evals.run import (
+    Refused,
+    assemble,
+    git_state,
+    load_population,
+    rescore,
+    with_added_metrics,
+)
 from evals.validate import validate_dataset
 from harness.cache import CACHE_DIR, CacheCorrupt, ResponseCache
 from harness.compare import compare
@@ -297,7 +304,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _validate(args, root)
         if args.command == "rescore":
             return _rescore(args, root)
-        print(compare(read_results(args.a), read_results(args.b)), end="")
+        a, b = (with_added_metrics(root, read_results(path)) for path in (args.a, args.b))
+        print(compare(a, b), end="")
         return 0
     except RunIncomplete as e:
         _say(f"incomplete, resumable from the cache: {e.reason}")

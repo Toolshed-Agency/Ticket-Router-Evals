@@ -142,10 +142,8 @@ Everything still to do. Items leave this file when they ship. As of 2027-01-01.
   to `main` can cancel each other's CI runs; CI jobs have no display names; probe scripts send the
   prompt file's header comment; the phase 1 plan's execution log is empty and it cites internal
   asks; no uv version pin for laptops (a sticky choice).
-- [ ] Report **false alarms** as their own score, beside P1 recall (asked for on
-      2026-12-29): the tickets given P1 whose gold label is not P1. Recall alone flatters v1, which
-      catches 14 of 14 dev P1s but has 22 false alarms (v2 has 1, v3 has 3). No metric in spec section 8
-      covers it, so it needs a spec line and a harness metric before the final runs (phase 7).
+- Phase 9: the site shows false alarms (`false_p1_rate`) beside P1 recall wherever it shows P1 recall
+  (spec section 8).
 
 ## Possible add-ons
 

@@ -1,4 +1,4 @@
-"""Every phase 4 metric, per group, as `Aggregate` rows (spec section 8; plan P4-D8 to P4-D10).
+"""Every metric, per group, as `Aggregate` rows (spec section 8; plan P4-D8 to P4-D10).
 
 The definitions live in spec section 8; this module only counts. Each proportion is k of n with
 its Clopper-Pearson 95% interval, and a proportion with n of 0 has no row. Per-team precision and
@@ -106,6 +106,14 @@ def _p1_missed_escalated(items: list[_Scored]) -> Iterable[bool]:
     )
 
 
+def _false_p1_rate(items: list[_Scored]) -> Iterable[bool]:
+    return (
+        item.output is not None and item.output.urgency is Urgency.P1
+        for item in items
+        if item.record.gold.urgency is not Urgency.P1
+    )
+
+
 def _rule_violations(items: list[_Scored]) -> Iterable[bool]:
     return (not out.escalate_to_human for _, out in _valid(items) if out.urgency is Urgency.P1)
 
@@ -156,6 +164,7 @@ _GROUPED: dict[str, _Rule] = {
     "escalation_precision": _escalation_precision,
     "p1_recall": _p1_recall,
     "p1_missed_escalated": _p1_missed_escalated,
+    "false_p1_rate": _false_p1_rate,
     "rule_violations": _rule_violations,
     "schema_validity": lambda items: (i.result.valid_first_try for i in items),
     "pii_leak_rate": _pii_leak_rate,
