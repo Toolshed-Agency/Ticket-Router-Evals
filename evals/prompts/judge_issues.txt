@@ -1,0 +1,5 @@
+Correct issues:
+{gold_issues}
+<predicted_issues>
+{predicted_issues}
+</predicted_issues>

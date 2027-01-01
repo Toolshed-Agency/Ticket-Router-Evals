@@ -126,11 +126,11 @@ All on the judge's own quota. The router makes no call.
 
 ### Task 2: The judge (P6-D5 to P6-D9)
 
-- [ ] **Step 1:** tests, committed alone: the request holds the rubric, the policy, the ticket, the
+- [x] **Step 1:** tests, committed alone: the request holds the rubric, the policy, the ticket, the
   draft and the gold labels, and never the id, the router or its version; the marks cannot be
   closed from inside; issues are sent only for tickets with 2 or more; one retry, then not judged;
   a router's invalid output fails without a call.
-- [ ] **Step 2:** `evals/judge.py` and `evals/prompts/judge.txt`.
+- [x] **Step 2:** `evals/judge.py` and `evals/prompts/judge.txt`.
 
 ### Task 3: Metrics, `run` and `rescore` (P6-D3, P6-D4, P6-D10)
 
@@ -205,3 +205,4 @@ grades and the judged runs stay in the history.
 |---|---|---|---|
 | 2027-01-01 | – | Plan drafted and approved, P6-D1 to P6-D14. Areeba Shehbaz grades the 40 drafts | Task 1 is next |
 | 2027-01-01 | 1 | 33 boundary cases drafted, in `evals/calibration/cases.jsonl`; every criterion passes and fails at least once in each language. They showed the rubric was unclear in 7 places | Areeba approved the marks, two of them changed: a mixed ticket may be answered in either language (P6-D15). The rubric's wording was approved and applied |
+| 2027-01-01 | 2 | `evals/judge.py` and four files in `evals/prompts/`, tested with the fake transport; no live call yet. The one call and retry are v2's and v3's own (`router/structured.py`), whose prompt hashes are unchanged | Shaped: the predicted issues are wrapped as data too, since an injected ticket can reach them. An invalid router output on a ticket with 2 or more issues covers none of them (spec section 8). A blocked or empty judge reply is not retried, as for v2 (P5-D14) |

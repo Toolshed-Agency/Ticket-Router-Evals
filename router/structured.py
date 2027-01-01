@@ -1,5 +1,6 @@
-"""What the structured routers, v2 and v3, share (v3 plan, Task 1): the schema sent to the
-provider, the strict reading of a reply, and one call with at most one retry (P5-D13, P5-D14).
+"""What the structured routers, v2 and v3, share (v3 plan, Task 1), and the judge with them: the
+schema sent to the provider, the strict reading of a reply, and one call with at most one retry
+(P5-D13, P5-D14).
 
 A reply is read as it stands: nothing is repaired. One that came back but is not valid gets one
 retry, which shows the model its reply and the reason.
@@ -70,13 +71,17 @@ def _read[R: BaseModel](response: ModelResponse, reply: type[R]) -> R | str:
 
 @dataclass(frozen=True)
 class StructuredPrompt[R: BaseModel]:
-    """Everything fixed that a structured router sends, and how its reply is read."""
+    """Everything fixed that a structured router or the judge sends, and how its reply is read."""
 
     system: str
     ticket: str  # the ticket block's template
     retry: str  # the retry message's template
     schema: Mapping[str, JsonValue]
     reply: type[R]
+    # What the calls are recorded as; never sent, so not part of the hash. For a router, `retry`
+    # is what makes the ticket not valid on the first try.
+    purpose: str = "route"
+    retry_purpose: str = "retry"
 
     @property
     def sha256(self) -> str:
@@ -105,14 +110,13 @@ class StructuredPrompt[R: BaseModel]:
 
     def ask(self, client: ModelClient, block: str) -> R:
         """The reply to a filled ticket block, after at most one retry; else `InvalidOutput`."""
-        first = self._call(client, "route", Message("user", block))
+        first = self._call(client, self.purpose, Message("user", block))
         output = _read(first, self.reply)
         if not isinstance(output, str):
             return output
-        # The purpose `retry` is what makes the ticket not valid on the first try.
         second = self._call(
             client,
-            "retry",
+            self.retry_purpose,
             Message("user", block),
             Message("model", first.text),
             Message("user", self.retry.format(reason=output)),
