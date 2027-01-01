@@ -10,6 +10,7 @@ import pytest
 
 from evals import calibration
 from evals.calibration import (
+    AI_LABELS,
     KEY,
     RUNS,
     SHEET,
@@ -194,3 +195,11 @@ def test_the_committed_files_are_these_picks() -> None:
             (p.draft, p.ticket_id, p.router) for p in PICKS
         ]
     calibration.check_unchanged((REPO_ROOT / SHEET).read_bytes(), ROWS)
+
+
+def test_the_ai_labels_are_complete_and_say_what_they_are() -> None:
+    # P6-D17: a model made them, and no person graded them. Every row says so.
+    data = (REPO_ROOT / AI_LABELS).read_bytes()
+    assert len(read_grades(data, ROWS)) == 40
+    made_by = {r["labelled_by"] for r in csv.DictReader(io.StringIO(data.decode("utf-8-sig")))}
+    assert made_by == {"AI (claude-opus-5-6)"}
