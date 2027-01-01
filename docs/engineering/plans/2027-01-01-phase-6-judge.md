@@ -75,7 +75,7 @@ section 8 (draft quality, issue coverage) and section 10 (the judge).
 | P6-D13 | **About 30 boundary cases come first** (`evals/calibration/cases.jsonl`): short invented tickets and drafts, each with its expected verdicts, in all four languages. They are approved before the rubric is touched, and the judge is tried on them, never on dev drafts, while its instructions are written | Try the judge on the drafts it will be calibrated on | CLAUDE.md, "Cases before rules". Tuning on the 40 would flatter the agreement |
 | P6-D14 | **The format for re-run coverage verdicts (P4-D3) waits again** until a gold `issues` label is corrected | Define it now | No label has been corrected, so nothing needs it. The OPEN-WORK item stays |
 
-**Who grades:** one of the maintainers, agreed on 2027-01-01 (D12: one person who reads English, Urdu
+**Who grades:** Areeba Shehbaz, agreed on 2027-01-01 (D12: one person who reads English, Urdu
 script and Roman Urdu). About 80 minutes for the 40 drafts, and about 40 more for each revision, at most two.
 
 ## The bar
@@ -202,4 +202,4 @@ grades and the judged runs stay in the history.
 
 | Date | Task | What happened | Ruling |
 |---|---|---|---|
-| 2027-01-01 | – | Plan drafted and approved, P6-D1 to P6-D14. The grader is agreed | Task 1 is next |
+| 2027-01-01 | – | Plan drafted and approved, P6-D1 to P6-D14. Areeba Shehbaz grades the 40 drafts | Task 1 is next |
