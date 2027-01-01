@@ -512,6 +512,7 @@ as a failure (P4-D8).
 | Metric | Definition |
 |---|---|
 | **P1 recall (headline, D5)** | gold P1 and predicted P1, ÷ gold P1. **Target: 100% on the test set**, always shown with its interval. Beneath it: gold P1, predicted not P1, escalated, ÷ gold P1 ("missed, but sent to a human") |
+| **False alarms** (`false_p1_rate`) | gold not P1 and predicted P1, ÷ gold not P1. Lower is better. Always shown beside P1 recall, with its count and interval: recall alone flatters a router that gives P1 too freely. An invalid output makes no prediction, so it is never a false alarm |
 | Team accuracy | exact match; per-team precision and recall; confusion matrix with "invalid" as its own column |
 | Urgency accuracy | exact match, and within one level |
 | Escalation precision and recall | against gold `escalate_to_human` |
@@ -529,7 +530,9 @@ as a failure (P4-D8).
 **Per slice and per language.** Every metric except per-team precision and recall, cost and
 latency (reported overall only) is also reported for each slice and each (gold) language,
 wherever its n is above 0. The metric names a results file uses are listed in the phase 4 plan's
-P4-D10. Each slice has its own headline measure, matching what it tests:
+P4-D10; `false_p1_rate` was added on 2027-01-01. Results files are never edited, so `rescore`
+accepts a file created before 2027-01-02 without it, and `compare` computes it from that file's
+stored outputs. Each slice has its own headline measure, matching what it tests:
 
 | Slice | Headline measure |
 |---|---|
@@ -897,7 +900,7 @@ It lists every place the spec changes, interprets or adds to the scope, so nothi
 ### Added beyond the scope
 
 Confidence intervals on every proportion (D3) · the ablation (D4) · Cohen's kappa alongside raw
-agreement · issue coverage · the PII leak check by code · rule violations · per-slice and
+agreement · issue coverage · false alarms beside P1 recall · the PII leak check by code · rule violations · per-slice and
 per-language reporting · ticket pass/fail definition · the canary, `drafted_by`, `attack_goal` and
 `sensitive_strings` fields · v1 and v3 side by side in the explorer · the test-set guards in the
 CLI · CI-only published numbers · branch protection on `main` · the demo's Turnstile check and

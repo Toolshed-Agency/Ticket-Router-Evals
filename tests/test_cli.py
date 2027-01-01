@@ -445,6 +445,17 @@ def test_compare_prints_the_table(
     assert "| pass_rate | 1.000 | 1.000 | +0.000 |" in out
 
 
+def test_compare_shows_false_p1s_for_runs_older_than_the_metric(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Counted by hand from the v1 and v2 logs: 22 and 1 of the 128 dev tickets that are not P1.
+    monkeypatch.chdir(REPO_ROOT)
+    v1 = "results/20261207t095333z-v1-gemini-3-1-flash-lite-dev-x3.json"
+    v2 = "results/20261228t130203z-v2-gemini-3-1-flash-lite-dev-x3.json"
+    assert cli.main(["compare", v1, v2]) == 0
+    assert "| false_p1_rate | 0.172 | 0.008 | -0.164 |" in capsys.readouterr().out
+
+
 @pytest.mark.parametrize(
     "extra",
     [

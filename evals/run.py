@@ -9,7 +9,7 @@ import hashlib
 import subprocess
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, Literal
 
@@ -232,6 +232,32 @@ def _ticket_file(root: Path, split: str) -> Path:
     return root / split.removeprefix("./")
 
 
+# Metrics added after results files were first committed, and when. Those files are never edited, so
+# one created before that may lack the metric; every later file must have it.
+ADDED_METRICS: Final = {"false_p1_rate": datetime(2027, 1, 2, tzinfo=UTC)}
+
+
+def _predates(results: ResultsFile) -> set[str]:
+    """The added metrics the file is too old to have; none that it stores in any group."""
+    stored = {a.metric for a in results.aggregates}
+    return {m for m, since in ADDED_METRICS.items() if results.created_at < since} - stored
+
+
+def with_added_metrics(root: Path, results: ResultsFile) -> ResultsFile:
+    """The results with each metric they are too old to have, computed from their stored outputs.
+    Unchanged when there is none, or when the ticket file is not the one the run used."""
+    added = _predates(results)
+    path = _ticket_file(root, results.provenance.split)
+    if not added or not path.is_file() or _sha256(path) != results.provenance.dataset_sha256:
+        return results
+    records = {r.id: r for r in load_tickets(path)}
+    if any(t.ticket_id not in records for t in results.tickets):
+        return results
+    rows = [a for a in aggregates(records, results.tickets) if a.metric in added]
+    full = sorted([*results.aggregates, *rows], key=lambda a: (a.metric, a.group))
+    return results.model_copy(update={"aggregates": full})
+
+
 def _aggregate_differences(stored: list[Aggregate], fresh: list[Aggregate]) -> list[str]:
     old = {(a.metric, a.group): a for a in stored}
     new = {(a.metric, a.group): a for a in fresh}
@@ -304,7 +330,8 @@ def _cost_differences(results: ResultsFile) -> list[str]:
 def rescore(root: Path, results: ResultsFile) -> list[str]:
     """Every difference between the stored scores and aggregates and those recomputed from the
     ticket file today; empty when there is none. A changed ticket file, few-shot list or
-    population is the only difference reported, since nothing recomputed would be comparable."""
+    population is the only difference reported, since nothing recomputed would be comparable. A
+    metric the file is too old to have is not a difference (`ADDED_METRICS`)."""
     path = _ticket_file(root, results.provenance.split)
     if not path.is_file():
         return [f"{path}: the run's ticket file is not there"]
@@ -325,7 +352,9 @@ def rescore(root: Path, results: ResultsFile) -> list[str]:
             if was != now:
                 differences.append(f"{stored.ticket_id}: {field} stored {was}, recomputed {now}")
     differences += _cost_differences(results)
-    differences += _aggregate_differences(results.aggregates, aggregates(records, results.tickets))
+    old = _predates(results)
+    rows = [a for a in aggregates(records, results.tickets) if a.metric not in old]
+    differences += _aggregate_differences(results.aggregates, rows)
     return differences
 
 

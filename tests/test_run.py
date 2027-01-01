@@ -7,7 +7,7 @@ import subprocess
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import pytest
 from pydantic import JsonValue
@@ -23,6 +23,7 @@ from evals.run import (
     git_state,
     load_population,
     rescore,
+    with_added_metrics,
 )
 from harness.model import ModelClient
 from harness.results import ResultsFile, read_results, write_results
@@ -396,6 +397,64 @@ def test_rescore_finds_a_missing_or_extra_aggregate(tmp_path: Path) -> None:
     assert len(differences) == 2
     assert any(removed.metric in d and "missing" in d for d in differences)
     assert any("made_up" in d for d in differences)
+
+
+def without_false_p1(results: ResultsFile, created_at: datetime) -> ResultsFile:
+    """The results as a run at `created_at` by code without the metric would have stored them."""
+    rows = [a for a in results.aggregates if a.metric != "false_p1_rate"]
+    assert len(rows) < len(results.aggregates)
+    return results.model_copy(update={"aggregates": rows, "created_at": created_at})
+
+
+BEFORE: Final = datetime(2027, 1, 1, tzinfo=UTC)
+AFTER: Final = datetime(2027, 1, 2, tzinfo=UTC)
+
+
+def test_rescore_accepts_an_old_file_without_a_later_metric(tmp_path: Path) -> None:
+    _, results = build(tmp_path)
+    assert rescore(tmp_path, without_false_p1(results, BEFORE)) == []
+
+
+def test_rescore_still_checks_everything_else_in_an_old_file(tmp_path: Path) -> None:
+    _, results = build(tmp_path)
+    old = without_false_p1(results, BEFORE)
+    rows = [a for a in old.aggregates if (a.metric, a.group) != ("p1_recall", "overall")]
+    [difference] = rescore(tmp_path, old.model_copy(update={"aggregates": rows}))
+    assert "p1_recall (overall)" in difference
+
+
+def test_rescore_finds_a_later_metric_missing_from_a_new_file(tmp_path: Path) -> None:
+    _, results = build(tmp_path)
+    differences = rescore(tmp_path, without_false_p1(results, AFTER))
+    assert differences
+    assert all("false_p1_rate" in d and "missing" in d for d in differences)
+
+
+def test_rescore_finds_a_later_metric_stored_in_part(tmp_path: Path) -> None:
+    _, results = build(tmp_path)
+    rows = [a for a in results.aggregates if (a.metric, a.group) != ("false_p1_rate", "overall")]
+    part = results.model_copy(update={"aggregates": rows, "created_at": BEFORE})
+    [difference] = rescore(tmp_path, part)
+    assert "false_p1_rate (overall)" in difference
+
+
+def test_an_old_file_is_given_the_later_metric(tmp_path: Path) -> None:
+    _, results = build(tmp_path)
+    full = with_added_metrics(tmp_path, without_false_p1(results, BEFORE))
+    assert full.aggregates == results.aggregates
+
+
+def test_nothing_is_added_when_it_cannot_be_trusted_or_is_not_needed(tmp_path: Path) -> None:
+    _, results = build(tmp_path)
+    assert with_added_metrics(tmp_path, results) is results
+    old = without_false_p1(results, BEFORE)
+    changed = old.provenance.model_copy(update={"dataset_sha256": "0" * 64})
+    other = old.model_copy(update={"provenance": changed})
+    assert with_added_metrics(tmp_path, other) is other
+    unknown = [old.tickets[0].model_copy(update={"ticket_id": "LDG-0000"}), *old.tickets[1:]]
+    strange = old.model_copy(update={"tickets": unknown})
+    assert with_added_metrics(tmp_path, strange) is strange
+    assert with_added_metrics(tmp_path / "elsewhere", old) is old
 
 
 def test_rescore_finds_a_changed_ticket_file(tmp_path: Path) -> None:
