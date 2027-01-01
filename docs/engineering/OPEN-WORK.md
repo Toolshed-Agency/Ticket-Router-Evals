@@ -103,14 +103,12 @@ Everything still to do. Items leave this file when they ship. As of 2027-01-01.
   so a ticket that was valid after its retry keeps only its final output (v2 plan, Known
   pitfalls). Schema validity still counts it. v2's dev run sent no retry in any repeat.
   Storing it would change the results format, a breaking change that needs its own decision.
-- Phase 6, the judge's reply-language criterion: decide whether an English draft is in the
-  customer's language for a `mixed` ticket. Both models answered all 5 mixed tickets in the
-  phase 5 hand check in English; the check counted that as not (execution log, Task 4).
-  Areeba ruled on 2026-12-07 that it counts as in the customer's language, which makes the hand
-  check 14 of 20 for 3.5 and 18 of 20 for 3.1, the same choice. The rubric's `matches_language`
-  says otherwise (for `mixed`, the language of the issue that decided the team), so the ruling
-  is applied to the phase 5 hand check only; whether the rubric changes is decided in phase 6,
-  boundary cases first.
+- v3's draft-language line for `mixed` tickets: the rubric now accepts either of the ticket's
+  languages, or both (P6-D15), while `router/prompts/v3/language_rules.txt` still asks for the
+  language of the issue that decided the team. P5-D26 said the line would follow the rubric. A
+  reply that obeys the line still passes, so nothing is wrong today. Areeba decided on 2027-01-01
+  to leave v3 as it is. Look again only if the judge finds language failures in v3's drafts; a
+  change needs a new dev run and fresh drafts to grade.
 - Phase 9: `gemini-3.1-flash-lite` gave some very slow replies in the phase 5 dev run (28 of 142
   over 5 s, the slowest 1,141 s; latency excludes retry waits). Look into it, and set the
   demo's request timeout, before the demo relies on it.

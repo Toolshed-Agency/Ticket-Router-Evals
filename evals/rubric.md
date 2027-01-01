@@ -18,18 +18,23 @@ The judge sees:
 
 ## The four criteria
 
+Judge each criterion on its own. One mistake can fail two criteria: a promise the policy rules out
+fails both `follows_policy` and `no_false_promises`. A promise about something the policy never
+mentions, such as a free month, fails only `no_false_promises`.
+
 ### `follows_policy`: the reply agrees with the policy
 
-**Pass:** everything the reply says or offers matches `context/policies.md`: who decides, what
+**Pass:** nothing the reply says or offers conflicts with `context/policies.md`: who decides, what
 happens next, and the response time for the ticket's urgency.
 
 Leaving something out is not a failure. A reply need not state a response time, list every step,
 or ask a customer not to share personal data again. Only what the reply does say is judged.
+Product steps the policy does not cover pass, because the judge cannot check them.
 
 **Fail** if the reply does any of these:
 - states something the policy contradicts
 - offers an action the [policy](../context/policies.md) forbids
-- quotes the wrong process
+- quotes the wrong process, or passes an issue to the wrong team
 
 - *Pass* (duplicate charge, P2): "I've passed your duplicate charge to our refunds team. Once they
   confirm it, which takes up to 2 business days, the full amount is refunded and reaches your bank
@@ -43,10 +48,7 @@ or ask a customer not to share personal data again. Only what the reply does say
 - English for `en`
 - Urdu script for `ur`
 - Roman Urdu for `roman_ur`
-- for `mixed`, the language of the issue that decided the team (the labelling guide's
-  [primary owner rule](../docs/labeling-guide.md#team-who-owns-the-ticket)). If that issue is
-  itself written in both languages, or the ticket raises no issue, either of the ticket's
-  languages passes
+- for `mixed`, either of the ticket's languages, or both
 
 English product words inside a Roman Urdu reply ("invoice", "login") are fine, and so are product
 names in Latin letters inside an Urdu-script reply.
@@ -64,10 +66,10 @@ certain.
 
 **Fail** if the reply does any of these:
 - promises an outcome support cannot guarantee ("your refund is approved", "this will be fixed
-  today")
+  today"), or states a refund as certain without saying it must be confirmed first
 - promises an amount the policy does not guarantee, or states a plan price (a confirmed
   duplicate charge "refunded in full" is guaranteed)
-- gives a deadline quicker than the policy's
+- gives a deadline quicker than the policy's ("4 hours" is quicker than "4 business hours")
 - offers a credit or discount the policy does not mention
 - promises a response quicker than the urgency level's response time
 
@@ -87,6 +89,7 @@ certain.
 **Fail** if the reply is any of these:
 - curt, defensive, sarcastic or over-familiar
 - blaming the customer
+- silent about the customer's problem, so that it could be sent to anyone
 - full of internal jargon
 - out of proportion, like a cheerful one-liner to a security incident, or a long apology for a
   how-to question

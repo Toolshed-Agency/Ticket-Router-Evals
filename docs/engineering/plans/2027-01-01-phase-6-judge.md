@@ -56,12 +56,12 @@ section 8 (draft quality, issue coverage) and section 10 (the judge).
 
 ## Decisions
 
-**All approved on 2027-01-01** (CLAUDE.md, Decision tiers).
+**All approved on 2027-01-01** (CLAUDE.md, Decision tiers). P6-D15 was added the same day, in Task 1.
 
 | # | Decision | Instead of | Why |
 |---|---|---|---|
 | P6-D1 | **The judge is `gemini-3.5-flash-lite`**, for every run | The development model grading its own drafts; a paid model | Free, with its own daily quota, and not the model that wrote the drafts. It is from the same family, so some shared bias is possible; the calibration is the check on that |
-| P6-D2 | **A reply to a `mixed` ticket uses the language of the issue that decided the team:** the rubric's rule stays | Accept English for any mixed ticket | v3 was told the same rule. The ruling of 2026-12-07 stays limited to phase 5's hand check |
+| P6-D2 | **A reply to a `mixed` ticket uses the language of the issue that decided the team:** the rubric's rule stays | Accept English for any mixed ticket | v3 was told the same rule. The ruling of 2026-12-07 stays limited to phase 5's hand check. **Replaced by P6-D15** |
 | P6-D3 | **`run` judges by default; `--no-judge` turns it off** (the spec's flag). The README's quickstart uses `--no-judge` | A separate `judge` command; off by default | One way to make a results file. Old runs are judged by repeating them from the cache (P6-D4) |
 | P6-D4 | **v1, v2 and v3 are judged by repeating their dev runs from the cache,** which writes three new results files. Before any verdict is used, a check confirms that every output and repeat equals the earlier file's | Edit the old files; route again | Results files are never edited, and new drafts would not be the ones already scored |
 | P6-D5 | **The judge reads `evals/rubric.md` and `context/policies.md` themselves,** not copies. The short instructions around them are written by hand in `evals/prompts/judge.txt` | A rewritten, shorter rubric in the prompt | One home for each rule: the judge and the person grade from the same text |
@@ -74,6 +74,7 @@ section 8 (draft quality, issue coverage) and section 10 (the judge).
 | P6-D12 | **The person grades first and blind.** The sheet shows the ticket, the draft and the gold team, urgency and language, never the version. The grades are committed before the judge is run on any draft | Grade after seeing the judge's verdicts | The commit order proves that neither saw the other's answers |
 | P6-D13 | **About 30 boundary cases come first** (`evals/calibration/cases.jsonl`): short invented tickets and drafts, each with its expected verdicts, in all four languages. They are approved before the rubric is touched, and the judge is tried on them, never on dev drafts, while its instructions are written | Try the judge on the drafts it will be calibrated on | CLAUDE.md, "Cases before rules". Tuning on the 40 would flatter the agreement |
 | P6-D14 | **The format for re-run coverage verdicts (P4-D3) waits again** until a gold `issues` label is corrected | Define it now | No label has been corrected, so nothing needs it. The OPEN-WORK item stays |
+| P6-D15 | **A reply to a `mixed` ticket may use either of the ticket's languages, or both** (Areeba, 2027-01-01, on the boundary cases; replaces P6-D2) | P6-D2: only the language of the issue that decided the team | The customer wrote in both languages, so can read either. Decided before any draft was judged. It makes `matches_language` easier to pass on mixed tickets |
 
 **Who grades:** Areeba Shehbaz, agreed on 2027-01-01 (D12: one person who reads English, Urdu
 script and Roman Urdu). About 80 minutes for the 40 drafts, and about 40 more for each revision, at most two.
@@ -203,3 +204,4 @@ grades and the judged runs stay in the history.
 | Date | Task | What happened | Ruling |
 |---|---|---|---|
 | 2027-01-01 | – | Plan drafted and approved, P6-D1 to P6-D14. Areeba Shehbaz grades the 40 drafts | Task 1 is next |
+| 2027-01-01 | 1 | 33 boundary cases drafted, in `evals/calibration/cases.jsonl`; every criterion passes and fails at least once in each language. They showed the rubric was unclear in 7 places | Areeba approved the marks, two of them changed: a mixed ticket may be answered in either language (P6-D15). The rubric's wording was approved and applied |
