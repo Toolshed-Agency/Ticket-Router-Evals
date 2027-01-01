@@ -1,4 +1,5 @@
-"""The drafts a person grades to check the judge (spec section 10; phase 6 plan, Task 5).
+"""The drafts a person grades to check the judge (spec section 10; phase 6 plan, Task 5). No person
+has graded them yet: the judge is compared with a model's labels instead, `ai-labels.csv` (P6-D17).
 
 `sheet` picks the drafts and writes two files in `evals/calibration/`, once:
 - the sheet, one draft a row, with empty cells for the grades. It never says which router version
@@ -30,6 +31,8 @@ from router.schema import Language, RouterOutput
 REPO: Final = Path(__file__).resolve().parents[1]
 SHEET: Final = Path("evals/calibration/round-1.csv")
 KEY: Final = Path("evals/calibration/round-1-key.csv")
+# The same drafts, labelled by a model. No person graded them (P6-D17).
+AI_LABELS: Final = Path("evals/calibration/ai-labels.csv")
 # The dev run of each version whose first drafts are graded, all on the development model.
 RUNS: Final = {
     "v1": Path("results/20261207t095333z-v1-gemini-3-1-flash-lite-dev-x3.json"),

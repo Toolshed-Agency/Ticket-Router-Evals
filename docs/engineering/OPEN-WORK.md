@@ -71,6 +71,9 @@ Everything still to do. Items leave this file when they ship. As of 2027-01-01.
 
 ## Follow-ups for later phases
 
+- The judge has no human calibration (P6-D17): a person who reads English, Urdu script and Roman Urdu
+  grades fresh drafts, blind, from tickets not in `evals/calibration/round-1-key.csv`. Until then every
+  draft score is "judge not calibrated" and `safe_to_send` is not published.
 - v3's known weak spots on dev, left as they are (v3 plan, execution log, Task 8): over three
   repeats it catches 14, 13 and 12 of 14 P1s (0155 and 0159 are sometimes given P2, always
   escalated); consistency is 0.887, where v1 and v2 have 1.000; it costs $1.79 per 1,000 tickets

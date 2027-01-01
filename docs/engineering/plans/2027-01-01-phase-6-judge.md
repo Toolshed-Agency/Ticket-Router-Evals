@@ -4,7 +4,8 @@
 
 **Goal:** grade the draft replies of v1, v2 and v3. A second model, the judge, gives each draft a
 pass or fail on the four criteria of [the rubric](../../../evals/rubric.md). One person grades 40 of
-the same drafts, and the judge's scores are trusted only where the two agree.
+the same drafts, and the judge's scores are trusted only where the two agree. **Changed by P6-D17:** no
+person has graded them, so no draft score is calibrated.
 
 **Why now:** every score so far covers the routing decision. Nothing says whether a draft follows
 the policy, and v3's policy section has never been measured.
@@ -56,8 +57,8 @@ section 8 (draft quality, issue coverage) and section 10 (the judge).
 
 ## Decisions
 
-**All approved on 2027-01-01** (CLAUDE.md, Decision tiers). P6-D15 and P6-D16 were added the same day, in
-Tasks 1 and 4.
+**All approved on 2027-01-01** (CLAUDE.md, Decision tiers). P6-D15 to P6-D17 were added the same day, in
+Tasks 1, 4 and 5.
 
 | # | Decision | Instead of | Why |
 |---|---|---|---|
@@ -77,13 +78,14 @@ Tasks 1 and 4.
 | P6-D14 | **The format for re-run coverage verdicts (P4-D3) waits again** until a gold `issues` label is corrected | Define it now | No label has been corrected, so nothing needs it. The OPEN-WORK item stays |
 | P6-D15 | **A reply to a `mixed` ticket may use either of the ticket's languages, or both** (Areeba, 2027-01-01, on the boundary cases; replaces P6-D2) | P6-D2: only the language of the issue that decided the team | The customer wrote in both languages, so can read either. Decided before any draft was judged. It makes `matches_language` easier to pass on mixed tickets |
 | P6-D16 | **The judge thinks before it answers:** thinking level `high`, and a limit of 8,192 output tokens, since thinking counts toward it (Areeba, 2027-01-01, after Task 4's four changes) | The model's default, `minimal`; accepting 28 of 33; another judge model | Without it the judge misread drafts in ways no wording fixed. Same model, still free |
+| P6-D17 | **No person grades the 40 drafts for now. The judge is compared with labels made by an AI model instead** (`evals/calibration/ai-labels.csv`; Areeba, 2027-01-01; replaces P6-D12 and departs from spec D12 and section 10). The agreement is reported as judge against AI labels, never as judge against a human. Every draft score is published as "judge not calibrated", and `safe_to_send` is not published, whatever the agreement | The person grading 40 drafts first and blind | No grading time. The price: nothing shows whether the judge and the labels share the same mistakes. A person can still grade fresh drafts later |
 
-**Who grades:** Areeba Shehbaz, agreed on 2027-01-01 (D12: one person who reads English, Urdu
+**Who grades:** nobody for now (P6-D17). As first planned: Areeba Shehbaz, agreed on 2027-01-01 (D12: one person who reads English, Urdu
 script and Roman Urdu). About 80 minutes for the 40 drafts, and about 40 more for each revision, at most two.
 
 ## The bar
 
-From spec section 10, unchanged:
+From spec section 10. It applies once a person grades (P6-D17); AI labels cannot meet it:
 - A criterion is trusted when the judge and the person agree on **at least 80%** of the drafts.
 - Under 80%: revise the rubric, then measure on 20 fresh drafts. At most two revisions.
 - Still under: the criterion is published as "judge not calibrated" and left out of `safe_to_send`.
@@ -175,17 +177,18 @@ drafts are the fair measure.
 - [x] **Step 1:** tests, then `evals/calibration.py`: the picks, and a sheet that opens in Excel or
   Google Sheets with the Urdu intact: one draft a row, a pass or fail for each criterion, and a
   reason for each fail.
-- [ ] **Step 2:** the person grades all 40. Nobody, and no model, suggests a grade.
-- [ ] **Step 3:** commit the grades in `evals/calibration/` before Task 6 starts.
+- [ ] **Step 2:** the person grades all 40. Nobody, and no model, suggests a grade. **Not done:** replaced by
+  AI labels (P6-D17).
+- [ ] **Step 3:** commit the labels in `evals/calibration/` before Task 6 starts.
 
 ### Task 6: The judged runs
 
 - [ ] **Step 1:** judge v1, v2 and v3 (P6-D4): outputs equal to the earlier files, `rescore` exit 0.
   Commit the three files as `eval(judge): ...`.
-- [ ] **Step 2:** compute the agreement and log it, criterion by criterion, overall and for each
+- [ ] **Step 2:** compute the agreement with the AI labels (P6-D17) and log it, criterion by criterion, overall and for each
   language.
 
-### Task 7: Revisions, if the bar is missed
+### Task 7: Revisions, if the bar is missed (waits for a person's grades, P6-D17)
 
 - [ ] At most two rounds: read the disagreements, propose the rubric change and **ask**, update the
   cases first, pick 20 fresh drafts, the person grades, judge again.
@@ -232,3 +235,4 @@ grades and the judged runs stay in the history.
 | 2027-01-01 | 4 | The judge's model accepts the reply schema, and its limit of 15 requests a minute is confirmed by its own error message; 500 a day was not reached, so not checked. Five rounds on the boundary cases, about 180 requests on the free tier (about $0.23 at list price). Best: 28 of 33 | **Stopped at step 3:** under 30 of 33 after the 4 changes allowed. What to do next is asked |
 | 2027-01-01 | 4 | One more round with thinking on: 31 of 33, over the bar. 34 requests, $0.22 at list price | P6-D16. Shaped: the level (`high`) and the limit were fixed before the round was run. Task 5 is next |
 | 2027-01-01 | 5 | Step 1: `evals/calibration.py` picks the 40 drafts from a fixed seed and writes the sheet (`evals/calibration/round-1.csv`) and its key, which says the version and the ticket. No draft has been judged | Shaped: the versions take turns within each language, so each is graded in all four. `check` refuses a sheet whose tickets or replies changed, and lists empty cells. Step 2, the grading, is next |
+| 2027-01-01 | 5 | No person graded the 40 drafts. A model (`claude-opus-5-6`) labelled them, in a run that was given only the rubric, the policy, the boundary cases and the blank sheet. Fails: policy 10, language 3, promises 8, tone 0 | P6-D17. The labels are fixed before the judge is run on any dev draft |
