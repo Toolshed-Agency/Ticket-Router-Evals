@@ -12,10 +12,11 @@ result visible.
 traceable to a committed results file. Credibility is the product. A number that is fudged, typed
 in by hand or cannot be reproduced destroys it.
 
-Status as of 2026-12-29: phases 1, 2, 3 (the dataset, version 1.0, frozen) and 4 (the harness),
+Status as of 2027-01-01: phases 1, 2, 3 (the dataset, version 1.0, frozen) and 4 (the harness),
 phase 5's v1 (with the few-shot list and the development model, `gemini-3.1-flash-lite`) and v2,
 and M2 (the dev checks) are done and merged (v1 in pull request #11, v2 in #12). v3, the last
-router of phase 5, is planned and in progress on `phase-5/router-v3`. Phase 1 built
+router of phase 5, is built, tuned and scored on the dev set on `phase-5/router-v3`; its review and
+pull request are next, and it is final only after phase 6 (P5-D30). Phase 1 built
 the project, its checks and CI, and four of the five probes (the Pages domain probe waits for the
 subdomain and a DNS record). Phase 2 added the contracts, the policy, the labelling guide, the
 scenario list and the rubric draft. The design spec is approved and updated with the probe results

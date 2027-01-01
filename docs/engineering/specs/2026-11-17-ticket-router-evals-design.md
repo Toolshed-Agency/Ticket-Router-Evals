@@ -602,7 +602,8 @@ client projects, so the comparison shows what each technique buys.
   labelling guide and the policy; only the instructions around them are written for the prompt
   (P5-D20). The self-check is part of the one call: the model answers five yes/no questions, and
   code applies the guide's escalation rules to the answers, which `self_check` also adds to the
-  prompt (P5-D23, P5-D24); v3's `rule_violations` is therefore 0 by construction. Tuning is limited to 4 changes (P5-D27), and every run is committed
+  prompt (P5-D23, P5-D24); v3's `rule_violations` is therefore 0 by construction. Tuning was limited
+  to 4 changes (P5-D27); two more were approved, tried and undone (P5-D33, P5-D34). Every run is committed
   (P5-D28). Its rules were chosen after seeing v1's and v2's mistakes on the dev set, so its dev
   scores flatter it (P5-D30). All are in the
   [v3 plan](../plans/2026-12-29-phase-5-router-v3.md).

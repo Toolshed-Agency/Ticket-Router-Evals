@@ -1,6 +1,6 @@
 # Open work
 
-Everything still to do. Items leave this file when they ship. As of 2026-12-29.
+Everything still to do. Items leave this file when they ship. As of 2027-01-01.
 
 ## Now
 
@@ -65,12 +65,16 @@ Everything still to do. Items leave this file when they ship. As of 2026-12-29.
       2026-12-29).
 - [x] Write the plan for v3 (phase 5), approved 2026-12-29:
       [plans/2026-12-29-phase-5-router-v3.md](plans/2026-12-29-phase-5-router-v3.md).
-- [ ] v3, Tasks 1 to 4: v2's shared code, the generator, the v3 router, the first live calls.
-- [ ] v3, Tasks 5 to 8: the switches-off check, tuning, the shorter prompts, the final dev run.
+- [x] v3, Tasks 1 to 4: v2's shared code, the generator, the v3 router, the first live calls.
+- [x] v3, Tasks 5 to 8: the switches-off check, tuning, the shorter prompts, the final dev run.
 - [ ] v3, Task 9: a fresh review of the branch, its fixes, and the pull request.
 
 ## Follow-ups for later phases
 
+- v3's known weak spots on dev, left as they are (v3 plan, execution log, Task 8): over three
+  repeats it catches 14, 13 and 12 of 14 P1s (0155 and 0159 are sometimes given P2, always
+  escalated); consistency is 0.887, where v1 and v2 have 1.000; it costs $1.79 per 1,000 tickets
+  against a goal of $1.50. Two fixes for the P1s were tried and undone (P5-D33, P5-D34).
 - Phase 6 (moved from phase 4, P4-D3): the file format for re-run coverage verdicts after a gold
   `issues` correction (spec section 7, corrections), committed beside the runs it updates.
 - Phase 6, with the judge: `ticket-evals run --no-judge`, the `issue_coverage` metric (P4-D9,
@@ -149,7 +153,7 @@ Everything still to do. Items leave this file when they ship. As of 2026-12-29.
   asks; no uv version pin for laptops (a sticky choice).
 - [ ] Report **false alarms** as their own score, beside P1 recall (asked for on
       2026-12-29): the tickets given P1 whose gold label is not P1. Recall alone flatters v1, which
-      catches 14 of 14 dev P1s but has 22 false alarms (v2 has 1). No metric in spec section 8
+      catches 14 of 14 dev P1s but has 22 false alarms (v2 has 1, v3 has 3). No metric in spec section 8
       covers it, so it needs a spec line and a harness metric before the final runs (phase 7).
 
 ## Possible add-ons
